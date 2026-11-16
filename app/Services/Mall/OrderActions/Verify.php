@@ -8,6 +8,7 @@ use App\Enums\Mall\FulfillmentType;
 use App\Enums\Mall\OrderStatus;
 use App\Events\Mall\OrderVerified;
 use App\Models\Mall\Order;
+use App\Models\System\Administrator;
 use App\Services\Mall\OrderActions\Concerns\AssertsOrderState;
 use App\Services\System\EventLogService;
 use Filament\Facades\Filament;
@@ -101,15 +102,33 @@ final class Verify extends AbstractOperation
     }
 
     /**
-     * 校验订单租户与当前面板租户一致
+     * 校验订单租户与操作者归属一致
      *
-     * 核销码全局唯一，必须显式校验租户，避免服务被命令/队列复用时跨租户核销。
+     * 核销码全局唯一，必须显式校验租户：
+     * - 面板内按当前租户校验；
+     * - 命令/队列复用（无面板租户）时按操作者所属租户校验，平台超管可跨租户。
      */
     private function assertSameTenant(): void
     {
         $tenant = Filament::getTenant();
 
-        if ($tenant && (int) $this->order->tenant_id !== (int) $tenant->getKey()) {
+        if ($tenant) {
+            if ((int) $this->order->tenant_id !== (int) $tenant->getKey()) {
+                throw new RuntimeException('订单不属于当前租户');
+            }
+
+            return;
+        }
+
+        // 平台超管可在运营端/命令行跨租户核销
+        if ($this->operator instanceof Administrator && $this->operator->isAdministrator()) {
+            return;
+        }
+
+        $belongsToTenant = method_exists($this->operator, 'tenants')
+            && $this->operator->tenants()->whereKey($this->order->tenant_id)->exists();
+
+        if (!$belongsToTenant) {
             throw new RuntimeException('订单不属于当前租户');
         }
     }
