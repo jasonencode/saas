@@ -2,6 +2,7 @@
 
 namespace App\Ai\Tools;
 
+use App\Ai\Tools\Concerns\AuthorizesOrderTools;
 use App\Ai\Tools\Concerns\InteractsWithOrders;
 use App\Models\System\EventLog;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -11,12 +12,8 @@ use Stringable;
 
 class GetOrderTimeline implements Tool
 {
+    use AuthorizesOrderTools;
     use InteractsWithOrders;
-
-    /**
-     * @param  int|null  $tenantId  租户 ID；为空时查询全平台（仅运营端使用）
-     */
-    public function __construct(protected ?int $tenantId = null) {}
 
     /**
      * Get the description of the tool's purpose.
@@ -31,6 +28,8 @@ class GetOrderTimeline implements Tool
      */
     public function handle(Request $request): Stringable|string
     {
+        $this->authorizeOrders();
+
         $no = trim((string) $request->str('no'));
 
         if ($no === '') {
@@ -47,6 +46,8 @@ class GetOrderTimeline implements Tool
         if ($order === null) {
             return "未找到订单：{$no}";
         }
+
+        $this->authorizeOrders($order);
 
         $events = $order->eventLogs()
             ->with('actor')

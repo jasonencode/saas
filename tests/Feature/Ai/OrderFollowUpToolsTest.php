@@ -5,6 +5,7 @@ namespace Tests\Feature\Ai;
 use App\Ai\Tools\GetOrderAnomalies;
 use App\Ai\Tools\GetOrderDetail;
 use App\Ai\Tools\GetOrderTimeline;
+use App\Ai\Tools\SearchOrders;
 use App\Enums\Mall\RefundStatus;
 use App\Enums\Mall\RefundType;
 use App\Models\Mall\Order;
@@ -22,6 +23,43 @@ use Tests\TestCase;
 class OrderFollowUpToolsTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_search_orders_accepts_chinese_nickname(): void
+    {
+        $tenant = Tenant::factory()->create();
+        $user = User::factory()->create(['username' => 'alice-shopper']);
+        $user->profile()->updateOrCreate(['user_id' => $user->id], ['nickname' => '张三']);
+        $order = Order::factory()->paid()->create(['tenant_id' => $tenant->id, 'user_id' => $user->id]);
+
+        $result = json_decode((string) (new SearchOrders($tenant->id, $this->administrator()))->handle(new Request(['user' => '张三'])), true);
+        $this->assertSame($order->no, $result[0]['order_no']);
+    }
+
+    public function test_search_orders_accepts_username(): void
+    {
+        $tenant = Tenant::factory()->create();
+        $user = User::factory()->create(['username' => 'alice-shopper']);
+        $order = Order::factory()->paid()->create(['tenant_id' => $tenant->id, 'user_id' => $user->id]);
+
+        $result = json_decode((string) (new SearchOrders($tenant->id, $this->administrator()))->handle(new Request(['user' => 'alice'])), true);
+        $this->assertSame($order->no, $result[0]['order_no']);
+    }
+
+    public function test_search_orders_accepts_numeric_user_id(): void
+    {
+        $tenant = Tenant::factory()->create();
+        $user = User::factory()->create();
+        $order = Order::factory()->paid()->create(['tenant_id' => $tenant->id, 'user_id' => $user->id]);
+
+        $result = json_decode((string) (new SearchOrders($tenant->id, $this->administrator()))->handle(new Request(['user' => (string) $user->id])), true);
+        $this->assertSame($order->no, $result[0]['order_no']);
+    }
+
+    public function test_search_orders_does_not_cast_out_of_range_keyword_to_bigint(): void
+    {
+        $result = (new SearchOrders(null, $this->administrator()))->handle(new Request(['user' => '999999999999999999999999999999']));
+        $this->assertSame('未找到符合条件的订单。', (string) $result);
+    }
 
     public function test_order_detail_returns_full_chain(): void
     {
@@ -47,7 +85,7 @@ class OrderFollowUpToolsTest extends TestCase
             'mobile' => '13800001234',
         ]);
 
-        $detail = json_decode((string) (new GetOrderDetail($tenant->id))->handle(
+        $detail = json_decode((string) (new GetOrderDetail($tenant->id, $this->administrator()))->handle(
             new Request(['no' => $order->no])
         ), true);
 
@@ -65,7 +103,7 @@ class OrderFollowUpToolsTest extends TestCase
             'tenant_id' => Tenant::factory()->create()->id,
         ]);
 
-        $result = (new GetOrderDetail(Tenant::factory()->create()->id))->handle(
+        $result = (new GetOrderDetail(Tenant::factory()->create()->id, $this->administrator()))->handle(
             new Request(['no' => $order->no])
         );
 
@@ -100,7 +138,7 @@ class OrderFollowUpToolsTest extends TestCase
             'created_at' => now()->subMinutes(5),
         ]);
 
-        $timeline = json_decode((string) (new GetOrderTimeline($tenant->id))->handle(
+        $timeline = json_decode((string) (new GetOrderTimeline($tenant->id, $this->administrator()))->handle(
             new Request(['no' => $order->no])
         ), true);
 
@@ -155,7 +193,7 @@ class OrderFollowUpToolsTest extends TestCase
             'updated_at' => now()->subHours(100),
         ]);
 
-        $data = json_decode((string) (new GetOrderAnomalies($tenant->id))->handle(new Request), true);
+        $data = json_decode((string) (new GetOrderAnomalies($tenant->id, $this->administrator()))->handle(new Request), true);
 
         $this->assertSame(1, $data['stalled']['count']);
         $this->assertSame($stalled->no, $data['stalled']['orders'][0]['order_no']);
@@ -169,5 +207,10 @@ class OrderFollowUpToolsTest extends TestCase
 
         $this->assertSame(1, $data['zero_amount']['count']);
         $this->assertSame($zeroAmount->no, $data['zero_amount']['orders'][0]['order_no']);
+    }
+
+    private function administrator(): Administrator
+    {
+        return Administrator::query()->first() ?? Administrator::factory()->create(['id' => 1]);
     }
 }

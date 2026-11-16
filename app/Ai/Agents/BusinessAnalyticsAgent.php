@@ -84,11 +84,11 @@ class BusinessAnalyticsAgent implements Agent, CanActAsTool, HasTools
     public function tools(): iterable
     {
         return [
-            new GetTodayOrderStats($this->tenantId),
-            new GetProductSalesReport($this->tenantId),
-            new GetSalesTrend($this->tenantId),
-            new GetRefundAnalysis($this->tenantId),
-            new GetPendingFulfillment($this->tenantId),
+            new GetTodayOrderStats($this->tenantId, $this->user),
+            new GetProductSalesReport($this->tenantId, $this->user),
+            new GetSalesTrend($this->tenantId, $this->user),
+            new GetRefundAnalysis($this->tenantId, $this->user),
+            new GetPendingFulfillment($this->tenantId, $this->user),
         ];
     }
 }

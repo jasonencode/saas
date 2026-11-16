@@ -2,6 +2,7 @@
 
 namespace App\Ai\Tools;
 
+use App\Ai\Tools\Concerns\AuthorizesOrderTools;
 use App\Enums\Mall\OrderStatus;
 use App\Models\Mall\Order;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -11,15 +12,12 @@ use Stringable;
 
 class SearchOrders implements Tool
 {
+    use AuthorizesOrderTools;
+
     /**
      * 单次返回的最大订单数，防止刷爆上下文
      */
     protected int $limit = 20;
-
-    /**
-     * @param  int|null  $tenantId  租户 ID；为空时查询全平台（仅运营端使用）
-     */
-    public function __construct(protected ?int $tenantId = null) {}
 
     /**
      * Get the description of the tool's purpose.
@@ -34,6 +32,8 @@ class SearchOrders implements Tool
      */
     public function handle(Request $request): Stringable|string
     {
+        $this->authorizeOrders();
+
         $query = Order::query()->with(['items', 'user.profile:user_id,nickname']);
 
         if ($this->tenantId !== null) {
@@ -52,8 +52,13 @@ class SearchOrders implements Tool
         if ($keyword = (string) $request->str('user')->trim()) {
             // users 表只有 username，昵称在 user_profiles 表
             $query->whereHas('user', function ($q) use ($keyword) {
-                $q->where('users.id', $keyword)
-                    ->orWhere('users.username', 'like', "%{$keyword}%")
+                $userId = filter_var($keyword, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+                if ($userId !== false) {
+                    $q->where('users.id', $userId);
+                }
+
+                $q->orWhere('users.username', 'like', "%{$keyword}%")
                     ->orWhereHas('profile', fn ($p) => $p->where('nickname', 'like', "%{$keyword}%"));
             });
         }

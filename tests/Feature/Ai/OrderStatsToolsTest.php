@@ -17,6 +17,7 @@ use App\Models\Mall\Product;
 use App\Models\Mall\ProductCategory;
 use App\Models\Mall\Refund;
 use App\Models\Mall\RefundItem;
+use App\Models\System\Administrator;
 use App\Models\System\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Ai\Tools\Request;
@@ -76,7 +77,7 @@ class OrderStatsToolsTest extends TestCase
             'refund_at' => now(),
         ]);
 
-        $data = json_decode((string) (new GetTodayOrderStats($tenant->id))->handle(new Request), true);
+        $data = json_decode((string) (new GetTodayOrderStats($tenant->id, $this->administrator()))->handle(new Request), true);
 
         $this->assertSame(3, $data['orders']['created']);
         $this->assertSame(1, $data['orders']['canceled']);
@@ -155,7 +156,7 @@ class OrderStatsToolsTest extends TestCase
             'price' => 100,
         ]);
 
-        $report = json_decode((string) (new GetProductSalesReport($tenant->id))->handle(
+        $report = json_decode((string) (new GetProductSalesReport($tenant->id, $this->administrator()))->handle(
             new Request(['period' => 'today'])
         ), true);
 
@@ -172,7 +173,7 @@ class OrderStatsToolsTest extends TestCase
         $this->assertSame(1, $camera['refund_qty']);
         $this->assertEquals(190.0, $camera['net_amount']);
 
-        $categoryReport = json_decode((string) (new GetProductSalesReport($tenant->id))->handle(
+        $categoryReport = json_decode((string) (new GetProductSalesReport($tenant->id, $this->administrator()))->handle(
             new Request(['period' => 'today', 'dimension' => 'category'])
         ), true);
 
@@ -218,7 +219,7 @@ class OrderStatsToolsTest extends TestCase
             'status' => RefundStatus::Processing,
         ]);
 
-        $trend = json_decode((string) (new GetSalesTrend($tenant->id))->handle(
+        $trend = json_decode((string) (new GetSalesTrend($tenant->id, $this->administrator()))->handle(
             new Request(['period' => 'week'])
         ), true);
 
@@ -301,7 +302,7 @@ class OrderStatsToolsTest extends TestCase
             'reason' => RefundReason::Other,
         ]);
 
-        $analysis = json_decode((string) (new GetRefundAnalysis($tenant->id))->handle(
+        $analysis = json_decode((string) (new GetRefundAnalysis($tenant->id, $this->administrator()))->handle(
             new Request(['period' => 'today'])
         ), true);
 
@@ -352,7 +353,7 @@ class OrderStatsToolsTest extends TestCase
             'paid_at' => now()->subHours(100),
         ]);
 
-        $data = json_decode((string) (new GetPendingFulfillment($tenant->id))->handle(new Request), true);
+        $data = json_decode((string) (new GetPendingFulfillment($tenant->id, $this->administrator()))->handle(new Request), true);
 
         $this->assertSame(3, $data['shipment']['count']);
         $this->assertSame(1, $data['shipment']['age']['within_24h']);
@@ -363,5 +364,10 @@ class OrderStatsToolsTest extends TestCase
 
         $this->assertSame(1, $data['pickup']['count']);
         $this->assertSame(1, $data['pickup']['age']['within_24h']);
+    }
+
+    private function administrator(): Administrator
+    {
+        return Administrator::query()->first() ?? Administrator::factory()->create(['id' => 1]);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Ai\Tools;
 
+use App\Ai\Tools\Concerns\AuthorizesOrderTools;
 use App\Enums\Mall\FulfillmentType;
 use App\Enums\Mall\OrderStatus;
 use App\Enums\Mall\RefundStatus;
@@ -17,10 +18,7 @@ use Stringable;
 
 class GetTodayOrderStats implements Tool
 {
-    /**
-     * @param  int|null  $tenantId  租户 ID；为空时统计全平台（仅运营端使用）
-     */
-    public function __construct(protected ?int $tenantId = null) {}
+    use AuthorizesOrderTools;
 
     /**
      * Get the description of the tool's purpose.
@@ -35,6 +33,8 @@ class GetTodayOrderStats implements Tool
      */
     public function handle(Request $request): Stringable|string
     {
+        $this->authorizeOrders();
+
         $today = today();
 
         $createdQuery = $this->orderQuery()->whereDate('created_at', $today);

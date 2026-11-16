@@ -84,10 +84,10 @@ class OrderFollowUpAgent implements Agent, CanActAsTool, HasTools
     public function tools(): iterable
     {
         return [
-            new SearchOrders($this->tenantId),
-            new GetOrderDetail($this->tenantId),
-            new GetOrderTimeline($this->tenantId),
-            new GetOrderAnomalies($this->tenantId),
+            new SearchOrders($this->tenantId, $this->user),
+            new GetOrderDetail($this->tenantId, $this->user),
+            new GetOrderTimeline($this->tenantId, $this->user),
+            new GetOrderAnomalies($this->tenantId, $this->user),
         ];
     }
 }
