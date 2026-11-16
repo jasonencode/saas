@@ -8,12 +8,25 @@ use App\Contracts\Policy;
 use App\Enums\System\PolicyType;
 use App\Enums\User\RealnameStatus;
 use App\Models\User\UserRealname;
+use Illuminate\Foundation\Auth\User;
 
 class UserRealnamePolicy extends Policy
 {
     protected string $modelName = '实名认证';
 
     protected string $groupName = '用户管理';
+
+    /**
+     * 审计资料的删除限制同样适用于平台超管
+     */
+    public function before(User $user, string $ability = ''): ?bool
+    {
+        if (in_array($ability, ['delete', 'deleteAny', 'forceDelete', 'forceDeleteAny', 'restore', 'restoreAny'], true)) {
+            return false;
+        }
+
+        return parent::before($user);
+    }
 
     #[PolicyName('列表', type: PolicyType::Page)]
     public function viewAny(Authenticatable $user): bool
@@ -70,6 +83,18 @@ class UserRealnamePolicy extends Policy
 
     #[PolicyName('批量永久删除', type: PolicyType::Button)]
     public function forceDeleteAny(Authenticatable $user): bool
+    {
+        return false;
+    }
+
+    #[PolicyName('恢复', type: PolicyType::Button)]
+    public function restore(Authenticatable $user): bool
+    {
+        return false;
+    }
+
+    #[PolicyName('批量恢复', type: PolicyType::Button)]
+    public function restoreAny(Authenticatable $user): bool
     {
         return false;
     }

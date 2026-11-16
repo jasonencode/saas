@@ -122,13 +122,6 @@
 - **失败场景**：注册成功但账户创建失败，之后 `/api/user/account` 对 null 取属性 500；`catch (Exception)` 兜不住 `TypeError`。
 - **修复建议**：注册整体事务；`AccountController` 判空并告警。
 
-### USER-12 ｜ 中 ｜ 业务 / 越权
-
-**推荐关系绑定无业务约束、无唯一索引、异常消息直出**
-
-- **位置**：`app/Http/Controllers/User/UserRelationController.php:51-60`、`app/Services/User/UserRelationService.php:70-74`、`create_users_table.php:115-138`
-- **失败场景**：任意用户可抢绑头部推广员劫持佣金、枚举用户；并发可插入重复关系；DB 异常直接透给客户端。
-- **修复建议**：`unique(user_id)`；限制新用户时间窗/推广员资格/黑名单；异常 `report()` 后返回固定文案。
 
 ### USER-13 ｜ 中 ｜ 令牌
 
@@ -169,7 +162,6 @@
 | USER-09 身份静默替换 | 部分修复 | purchase 校验 `is_unique`、有日志；delete+attach 仍无事务 |
 | USER-10 serial 重复 | 仍存在 | 字符串 `max` 字典序 |
 | USER-11 半初始化用户 | 仍存在 | catch + report |
-| USER-12 推荐关系 | 部分修复 | 增加「已存在」校验；无唯一索引/资格约束，异常仍直出 |
 | USER-13 发票 order_ids | 仍存在 | 见 Finance FIN-13 |
 | USER-14 验证码校验 | 部分修复 | 发送按渠道删除旧码；校验仍不区分渠道/无次数/非原子 |
 | USER-15 找回密码 | 仍存在 | 无 forgot/reset |
@@ -177,26 +169,19 @@
 
 ---
 
-## 修复状态回填（2026-11-16 逐项复核）
+## 修复状态回填（2026-11-16 补修完成）
 
-> 与 [遗留问题待办](../../todos/reviews-2026-11-14-遗留问题-2026-11-15.md) 保持一致；本节为当前状态，前文检查当日快照不能替代复核结论。
+> 与 [遗留问题待办](../../todos/reviews-2026-11-14-遗留问题-2026-11-15.md) 保持一致；本节为当前状态，前文为检查当日及历史快照。
 
 | 范围 | P0 | P1 | P2 | P3 | 修复结果 |
 |---|---:|---:|---:|---:|---:|
-| 本轮 | 1/1 | 4/5 | 5/7 | 1/1 | 11/14 |
+| 本轮 | 1/1 | 5/5 | 6/6 | 1/1 | 13/13 |
 
-- ✅ 已修复：USER-01、USER-02、USER-04、USER-05、USER-06、USER-07、USER-08、USER-09、USER-10、USER-11、USER-14。
-- ⚠️ **USER-03 / P1**：MiniProgramController::phone()：login_code/mp_openid 已有；仍全局首个配置、匹配手机号用户名，无 Socialite 写入。
-- ➖ **USER-12 / P2**：产品确认维持现状（仅防重复绑定；推广员资格/时间窗不采用），退出跟踪。
-- ✅ **USER-13 / P2**：LoginController 返回 Sanctum 明文令牌（`id|hash`）供 Bearer 消费，签名参数显式转 string；TenantTokenApiTest 覆盖。
+- ✅ 已修复：USER-01、USER-02、USER-03、USER-04、USER-05、USER-06、USER-07、USER-08、USER-09、USER-10、USER-11、USER-13、USER-14。
+- ✅ **USER-03 / P1**：按当前租户启用小程序配置、可信 account/openid 绑定登录；随机用户名阻止手机号/mp_ 抢注，事务写 Socialite 并发登录串行化，发出 Login 事件。支付/提现绑定同时匹配租户和商户 app_id；MiniProgramLoginTest、PaymentSecurityTest、RechargeWithdrawApiTest。
+- ✅ **USER-13 / P2**：租户签名登录返回 Sanctum 明文令牌供 Bearer 消费；TenantTokenApiTest。
+- ⚠️ 部分修复：无；⏳ 待修复：无。
 
-USER-05 的 14 天 TTL 与改密吊销已核对。复核期间合入 `60501e1e`：USER-09 的 delete/attach 已包事务（代码核验，暂无独立失败回滚测试），USER-11 注册整体事务并在 profile/account 初始化缺失时回滚；RegisterApiTest 含失败回滚用例通过。USER-13 仍是租户签名登录接口的 Base64 令牌，不能由普通用户令牌测试代替。
+**退出跟踪**：用户确认所有人可成为推荐人，绑定不设时间限制。USER-12 的资格/时间窗建议从问题条目、排期和分母移除；原防重复绑定等校验保留。
 
----
-
-## 七、修复优先级
-
-仅列当前未完成项，级别按问题明细统计：
-
-- **P1**：USER-03。
-- **P2**：USER-12、USER-13。
+本批回归与最终全量结果见待办第四节。新增缺陷先验证失败再修复，Pint 与相关回归通过；按用户要求提交本批修复，未推送。

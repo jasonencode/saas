@@ -142,28 +142,19 @@
 
 ---
 
-## 修复状态回填（2026-11-16 逐项复核）
+## 修复状态回填（2026-11-16 补修完成）
 
-> 与 [遗留问题待办](../../todos/reviews-2026-11-14-遗留问题-2026-11-15.md) 保持一致；本节为当前状态，前文检查当日快照不能替代复核结论。
+> 与 [遗留问题待办](../../todos/reviews-2026-11-14-遗留问题-2026-11-15.md) 保持一致；本节为当前状态，前文为检查当日及历史快照。
 
 | 范围 | P0 | P1 | P2 | P3 | 修复结果 |
 |---|---:|---:|---:|---:|---:|
-| 本轮 | 1/1 | 1/1 | 3/6 | 1/2 | 6/10 |
+| 本轮 | 1/1 | 1/1 | 6/6 | 2/2 | 10/10 |
 
-- ✅ 已修复：FND-01、FND-02、FND-04、FND-06、FND-08、FND-09。
-- ⚠️ **FND-03 / P2**：多数密钥表单+Hidden 已补；AlipayForm private_key nullable，漏空值不修改保护。
-- ⚠️ **FND-05 / P2**：UploadFileExistsRule 实体校验已补；匿名不收窄，RealnameController::resolveUploadFilePaths() 无 user_id/判空。
-- ✅ **FND-07 / P2**：支付宝改为证书模式（应用公钥/支付宝公钥/根证书 PEM）并接入网页支付、异步回调验签/金额/app_id 校验、原路退款；公众号/小程序配置读取已接入；`AlipayConfigTest` 覆盖证书临时文件与租户解析。
-- ⚠️ **FND-10 / P3**：helpers.php:117/OssAdapter.php:455：永久 URL 回退删除；false 仍透传，PHP 8.5 实测为空字符串。
-- ⏳ 待修复：无。
+- ✅ 已修复：FND-01、FND-02、FND-03、FND-04、FND-05、FND-06、FND-07、FND-08、FND-09、FND-10。
+- ✅ **FND-03 / P2**：AlipayForm private_key 增加 formatStateUsing(null) 与 dehydrated(filled)，空白编辑保留原密钥；AlipaySecretEditingTest。
+- ✅ **FND-05 / P2**：上传规则拒绝匿名并限定 user_id；实名二次回填限定当前用户/私有盘，再核验元数据和实体，缺失返回 422；UploadFileOwnershipTest、RealnameApiTest。
+- ✅ **FND-07 / P2**：支付宝证书配置/下单/回调/退款已有接入；SocialiteAccount 现按 provider 映射 SDK 配置并通过 getProvider() 实际构建。AlipayConfigTest、SocialiteAccountConfigTest。
+- ✅ **FND-10 / P3**：temporary_file_url() 仅返回非空字符串 URL，签名 false/空串统一 null，不支持签名的盘无永久 URL 回退；TemporaryFileUrlTest。
+- ⚠️ 部分修复：无；⏳ 待修复：无。
 
-FND-03 与 BE-09 共用支付宝表单残余；FND-05 的实体校验已补，但匿名规则与实名二次路径回填未完全收窄。FND-10 模拟 OSS 签名返回 false 时 helper 实际返回空字符串，原“必 TypeError”说法已更正。
-
----
-
-## 七、修复优先级
-
-仅列当前未完成项，级别按问题明细统计：
-
-- **P2**：FND-03、FND-05、FND-07。
-- **P3**：FND-10。
+本批回归与最终全量结果见待办第四节。新增缺陷先验证失败再修复，Pint 与相关回归通过；按用户要求提交本批修复，未推送。

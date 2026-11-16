@@ -230,26 +230,17 @@
 
 ---
 
-## 修复状态回填（2026-11-16 逐项复核）
+## 修复状态回填（2026-11-16 补修完成）
 
-> 与 [遗留问题待办](../../todos/reviews-2026-11-14-遗留问题-2026-11-15.md) 保持一致；本节为当前状态，前文检查当日快照不能替代复核结论。
+> 与 [遗留问题待办](../../todos/reviews-2026-11-14-遗留问题-2026-11-15.md) 保持一致；本节为当前状态，前文为检查当日及历史快照。
 
 | 范围 | P0 | P1 | P2 | P3 | 修复结果 |
 |---|---:|---:|---:|---:|---:|
-| 本轮 | 1/1 | 6/6 | 11/12 | 2/3 | 20/22 |
+| 本轮 | 1/1 | 6/6 | 12/12 | 3/3 | 22/22 |
 
-- ✅ 已修复：MALL-01、MALL-02、MALL-06、MALL-27、MALL-07、MALL-04、MALL-05、MALL-28、MALL-29、MALL-30、MALL-31、MALL-09、MALL-13、MALL-15、MALL-14、MALL-16、MALL-17。
-- ✅ **MALL-03 / P2**：Verify::assertSameTenant()：面板按当前租户，命令/队列按操作者所属租户，平台超管可跨租户；PickupVerifyTenantTest 覆盖。
-- ⏳ 待修复：无。
+- ✅ 已修复：MALL-01、MALL-02、MALL-06、MALL-27、MALL-07、MALL-04、MALL-05、MALL-28、MALL-29、MALL-30、MALL-31、MALL-08、MALL-09、MALL-13、MALL-15、MALL-14、MALL-16、MALL-17、MALL-03、MALL-11、MALL-32、MALL-33。
+- ✅ **MALL-03 / P2**：Verify::assertSameTenant() 在无面板上下文按操作者所属租户校验，平台超管保留跨租户权限；PickupVerificationTenantTest。
+- ✅ **MALL-11 / P3**：有权限运营者确认即审批开通，事务记录 store.opened 的操作者/租户/配置；重复开通不重复日志，写日志失败回滚；StoreOpeningAuditTest。
+- ⚠️ 部分修复：无；⏳ 待修复：无。
 
-MALL-08 在复核期间合入 `bcd56f76`：API 接收 freight_amount，服务层按剩余可退运费封顶；RefundFlowTest 11 例通过，含用户申报与封顶两例。
-
-MALL-31 在复核期间合入 `f48c7ba5`：身份退款按 `days × qty` 回退 end_at，终身身份全部退完才撤销；IdentityRefundTest 3 例通过。旧轮 MALL-10/12/18～26 共 11 条已修，另有旧轮 FIN-21；这些编号由待办独立跟踪，不并入本轮 22 条。
-
----
-
-## 七、修复优先级
-
-仅列当前未完成项，级别按问题明细统计：
-
-- **P2**：MALL-08、MALL-03。
+本批回归与最终全量结果见待办第四节。新增缺陷先验证失败再修复，Pint 与相关回归通过；按用户要求提交本批修复，未推送。

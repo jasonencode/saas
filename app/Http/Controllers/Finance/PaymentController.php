@@ -23,6 +23,7 @@ use App\Services\Foundation\AlipayService;
 use App\Services\Foundation\WechatPaymentService;
 use App\Services\System\EventLogService;
 use App\Support\TenantResolver\TenantResolver;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
@@ -271,6 +272,11 @@ class PaymentController
 
         $socialite = Socialite::where('user_id', Auth::id())
             ->where('provider', SocialiteProvider::WeChat)
+            ->where('tenant_id', $payment->tenant_id)
+            ->whereHas('account', static fn (Builder $query): Builder => $query
+                ->where('tenant_id', $payment->tenant_id)
+                ->where('provider', SocialiteProvider::WeChat)
+                ->where('app_key', $wechatPayment->wechat?->app_id ?? ''))
             ->first();
 
         if (!$socialite) {

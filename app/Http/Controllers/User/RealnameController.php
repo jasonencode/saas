@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\User;
 
+use App\Enums\Foundation\FileVisibility;
 use App\Enums\User\RealnameType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\StoreUserRealnameRequest;
@@ -14,6 +15,8 @@ use App\Services\User\RealnameService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class RealnameController extends Controller
 {
@@ -97,12 +100,22 @@ class RealnameController extends Controller
             return $data;
         }
 
-        $paths = UploadFile::query()
+        $files = UploadFile::query()
             ->whereKey(array_values($uuids))
-            ->pluck('path', 'id');
+            ->where('user_id', Auth::id())
+            ->where('disk', FileVisibility::Private->disk())
+            ->get()
+            ->keyBy('id');
 
         foreach (array_keys($uuids) as $field) {
-            $data[$field] = $paths[$data[$field]];
+            $file = $files->get($data[$field]);
+            if (!$file || !Storage::disk($file->disk)->exists($file->path)) {
+                throw ValidationException::withMessages([
+                    $field => '文件已失效，请重新上传',
+                ]);
+            }
+
+            $data[$field] = $file->path;
         }
 
         return $data;

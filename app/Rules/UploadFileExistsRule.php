@@ -49,11 +49,14 @@ class UploadFileExistsRule implements ValidationRule
             return;
         }
 
-        $query = UploadFile::whereKey($value);
+        $user = Auth::user();
+        if (!$user) {
+            $fail($this->message ?? '请先登录后上传文件');
 
-        if ($user = Auth::user()) {
-            $query->where('user_id', $user->getKey());
+            return;
         }
+
+        $query = UploadFile::whereKey($value)->where('user_id', $user->getKey());
 
         if ($this->visibility) {
             $query->where('disk', $this->visibility->disk());

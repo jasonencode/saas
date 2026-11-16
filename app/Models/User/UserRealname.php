@@ -6,17 +6,33 @@ use App\Enums\User\RealnameStatus;
 use App\Enums\User\RealnameType;
 use App\Models\Model;
 use App\Models\Traits\BelongsToUser;
+use App\Policies\User\UserRealnamePolicy;
 use App\Support\AES\AES;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use RuntimeException;
 
 #[Unguarded]
+#[UsePolicy(UserRealnamePolicy::class)]
 class UserRealname extends Model
 {
     use BelongsToUser,
         SoftDeletes;
+
+    protected static function boot(): void
+    {
+        parent::boot();
+
+        self::deleting(static function (UserRealname $record): void {
+            throw new RuntimeException('实名认证资料禁止删除');
+        });
+
+        self::restoring(static function (UserRealname $record): void {
+            throw new RuntimeException('实名认证资料禁止恢复');
+        });
+    }
 
     protected function casts(): array
     {

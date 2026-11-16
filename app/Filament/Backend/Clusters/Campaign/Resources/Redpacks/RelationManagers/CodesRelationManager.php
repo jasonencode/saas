@@ -88,7 +88,7 @@ class CodesRelationManager extends RelationManager
 
     public function canEdit(Model $record): bool
     {
-        return $record->status === RedpackCodeStatus::Active;
+        return parent::canEdit($record) && $record->status === RedpackCodeStatus::Active;
     }
 
     public function canDelete(Model $record): bool

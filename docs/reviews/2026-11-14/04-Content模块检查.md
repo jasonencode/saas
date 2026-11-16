@@ -132,20 +132,16 @@
 
 ---
 
-## 修复状态回填（2026-11-15）
+## 修复状态回填（2026-11-16 补修完成）
 
-> 逐条状态与 `docs/todos/reviews-2026-11-14-遗留问题-2026-11-15.md` 保持一致。
+> 与 [遗留问题待办](../../todos/reviews-2026-11-14-遗留问题-2026-11-15.md) 保持一致；本节为当前状态，前文为检查当日及历史快照。
 
-- ✅ 已修复：CONT-01（内容/分类/标签/单页/评论全链路按租户过滤）、CONT-02（`single_pages` 租户内 slug 唯一）、CONT-03（`comments.content` 改 `text`）、CONT-04（评论敏感词审核 + 站内图片校验 + `star` 可空）、CONT-05（评论补 `tenant_id` + 租户端评论管理 + 独立 `throttle:content_comment`）、CONT-06（`per_page`/`tag_id`/`category_id` 校验，非法值 422）、CONT-07（分类树一次查询 + `list2tree`）、CONT-08（反馈 `withMax`、写入事务、消息 `touch`）、CONT-09（浏览量按 IP 30 分钟去重，表单移除 `views`）
-- ⚠️ 部分修复：无
-- ✅ CONT-10 已收尾（2026-11-16）：内容/单页列表已补 `ORDER BY`；`AppVersionController` 无 `split_part`、排序改 PHP 内 `versionKey()` 数值比较、只取一份 `version`、`publish_at=null` 纳入；`VersionRequest` 有版本号正则校验；`RootApiTest` 覆盖 4 类行为。
-- **升级注意**：`comments` 新增 `tenant_id`，已执行过迁移的库需 `migrate:fresh` 或手工补列，否则评论写入会因缺列失败。
+| 范围 | P0 | P1 | P2 | P3 | 修复结果 |
+|---|---:|---:|---:|---:|---:|
+| 本轮 | 1/1 | 3/3 | 5/5 | 1/1 | 10/10 |
 
----
+- ✅ 已修复：CONT-01、CONT-02、CONT-03、CONT-04、CONT-05、CONT-06、CONT-07、CONT-08、CONT-09、CONT-10。
 
-## 七、修复优先级
+- ⚠️ 部分修复：无；⏳ 待修复：无。
 
-1. **P0**：CONT-01（跨租户数据）、CONT-03（PG 500）。
-2. **P1**：CONT-02（slug 冲突/串页）、CONT-04（内容安全）。
-3. **P2**：CONT-05/06/07/08。
-4. **P3**：CONT-09/10。
+本批回归与最终全量结果见待办第四节。新增缺陷先验证失败再修复，Pint 与相关回归通过；按用户要求提交本批修复，未推送。

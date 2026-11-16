@@ -8,9 +8,12 @@ use App\Models\Mall\ReturnAddress;
 use App\Models\Mall\StoreApply;
 use App\Models\Mall\StoreConfigure;
 use App\Models\System\Tenant;
+use App\Services\System\EventLogService;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use RuntimeException;
 use Throwable;
 
 class StoreService implements ServiceInterface
@@ -25,15 +28,37 @@ class StoreService implements ServiceInterface
      *
      * @return StoreConfigure 店铺配置
      */
-    public function openStore(Tenant $tenant, array $config = []): StoreConfigure
+    public function openStore(Tenant $tenant, array $config = [], ?Authenticatable $operator = null): StoreConfigure
     {
-        /** @var StoreConfigure $configure */
-        $configure = StoreConfigure::updateOrCreate(
-            ['tenant_id' => $tenant->getKey()],
-            array_merge(['enabled' => true], $config),
-        );
+        $operator ??= Filament::getCurrentPanel() ? Filament::auth()->user() : null;
+        if (!$operator) {
+            throw new RuntimeException('开通商城需要审批人');
+        }
+        Gate::forUser($operator)->authorize('openStore', $tenant);
 
-        return $configure;
+        return DB::transaction(static function () use ($tenant, $config, $operator): StoreConfigure {
+            Tenant::whereKey($tenant->getKey())->lockForUpdate()->firstOrFail();
+            $configure = StoreConfigure::where('tenant_id', $tenant->getKey())->first();
+            if ($configure?->isOpened()) {
+                return $configure;
+            }
+            $configure = StoreConfigure::updateOrCreate(
+                ['tenant_id' => $tenant->getKey()],
+                [...$config, 'enabled' => true],
+            );
+            $log = service(EventLogService::class)->write(
+                'store.opened',
+                '确认审批并开通商城',
+                $operator,
+                $configure,
+                payload: ['tenant_id' => $tenant->getKey(), 'approval' => 'direct_confirmation', 'config' => $config],
+            );
+            if (!$log) {
+                throw new RuntimeException('开通审批日志写入失败');
+            }
+
+            return $configure;
+        });
     }
 
     /**

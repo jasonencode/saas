@@ -47,6 +47,6 @@ class IdentityExpireCommand extends BaseCommand
 
         $this->logContext(['completed' => $total, 'failed' => $failed]);
 
-        return self::SUCCESS;
+        return $failed > 0 ? self::FAILURE : self::SUCCESS;
     }
 }

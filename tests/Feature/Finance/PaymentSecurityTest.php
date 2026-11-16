@@ -7,12 +7,16 @@ use App\Enums\Finance\PaymentRefundStatus;
 use App\Enums\Finance\PaymentStatus;
 use App\Enums\Finance\RechargeOrderStatus;
 use App\Enums\Finance\RechargeOrderType;
+use App\Enums\Foundation\SocialiteProvider;
 use App\Enums\Mall\FulfillmentType;
 use App\Enums\Mall\OrderStatus;
 use App\Models\Finance\PaymentOrder;
 use App\Models\Finance\PaymentRefund;
 use App\Models\Finance\RechargeOrder;
 use App\Models\Finance\UserAccount;
+use App\Models\Foundation\Socialite;
+use App\Models\Foundation\SocialiteAccount;
+use App\Models\Foundation\Wechat;
 use App\Models\Foundation\WechatPayment;
 use App\Models\Mall\Order;
 use App\Models\System\Tenant;
@@ -320,6 +324,25 @@ class PaymentSecurityTest extends TestCase
         Sanctum::actingAs($viewer);
 
         $this->getJson("/api/payments/{$payment->id}")->assertNotFound();
+    }
+
+    public function test_wechat_payment_uses_the_binding_for_its_tenant_and_app(): void
+    {
+        Sanctum::actingAs($this->user);
+        $wechat = Wechat::create(['tenant_id' => $this->tenant->getKey(), 'app_id' => 'wx-own', 'app_secret' => 'secret', 'name' => '公众号']);
+        $config = $this->createWechatPaymentConfig();
+        $config->update(['wechat_id' => $wechat->getKey(), 'status' => true]);
+        $other = Tenant::factory()->create();
+        foreach ([[$other->getKey(), 'wx-own', 'other-tenant'], [$this->tenant->getKey(), 'wx-other', 'other-app'], [$this->tenant->getKey(), 'wx-own', 'own-openid']] as [$tenantId, $appId, $openid]) {
+            $account = SocialiteAccount::create(['tenant_id' => $tenantId, 'provider' => SocialiteProvider::WeChat, 'name' => '账户', 'app_key' => $appId, 'app_secret' => 'secret']);
+            Socialite::create(['tenant_id' => $tenantId, 'account_id' => $account->getKey(), 'user_id' => $this->user->getKey(), 'provider' => SocialiteProvider::WeChat, 'provider_id' => $openid]);
+        }
+        $payment = $this->createPayment($this->createOrder(), PaymentGateway::Wechat);
+        $this->mock(WechatPaymentService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('makeOrder')->once()->withArgs(static fn ($config, $openid): bool => $openid === 'own-openid')
+                ->andReturn(['time_stamp' => '123', 'nonce_str' => 'nonce', 'package' => 'prepay_id=test', 'sign_type' => 'RSA', 'pay_sign' => 'signed']);
+        });
+        $this->postJson('/api/payments/'.$payment->getKey().'/pay')->assertOk()->assertJsonPath('appId', 'wx-own');
     }
 
     private function createOrder(?User $user = null): Order

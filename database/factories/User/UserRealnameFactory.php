@@ -21,7 +21,7 @@ class UserRealnameFactory extends Factory
             'user_id' => User::factory(),
             'type' => RealnameType::Personal,
             'name' => $this->faker->name(),
-            'id_card_number' => $this->faker->idNumber(),
+            'id_card_number' => $this->faker->numerify('##################'),
             'id_card_front' => null,
             'id_card_back' => null,
             'business_license' => null,

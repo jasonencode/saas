@@ -18,18 +18,19 @@ class CleanScheduleRunLogAction extends Action
     {
         parent::setUp();
 
-        $this->label('清空记录');
+        $this->label('清理到期记录');
         $this->icon(Heroicon::OutlinedTrash);
         $this->color(Color::Red);
 
         $this->visible(fn (): bool => userCan(self::getDefaultName(), ScheduleRunLog::class));
 
         $this->requiresConfirmation();
+        $this->modalDescription('仅清理超过 90 天保留期的任务日志，保留期内记录不会删除。');
 
         $this->action(function (): void {
-            ScheduleRunLog::truncate();
+            (new ScheduleRunLog)->pruneAll();
 
-            $this->successNotificationTitle('任务日志已清空');
+            $this->successNotificationTitle('到期任务日志已清理');
             $this->success();
         });
     }

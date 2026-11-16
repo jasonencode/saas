@@ -115,7 +115,9 @@ function temporary_file_url(?string $path, int $minutes = 5, ?string $disk = nul
     $disk = Storage::disk($disk ?? config('filesystems.private'));
 
     if ($disk->providesTemporaryUrls()) {
-        return $disk->temporaryUrl($path, now()->addMinutes($minutes));
+        $url = $disk->temporaryUrl($path, now()->addMinutes($minutes));
+
+        return is_string($url) && filled($url) ? $url : null;
     }
 
     // 磁盘不支持临时链接时不下发可永久访问的 URL，避免私有文件失去时限保护

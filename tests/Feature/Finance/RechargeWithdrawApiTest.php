@@ -7,8 +7,13 @@ use App\Enums\Finance\RechargeOrderStatus;
 use App\Enums\Finance\RechargeOrderType;
 use App\Enums\Finance\WithdrawGateway;
 use App\Enums\Finance\WithdrawOrderStatus;
+use App\Enums\Foundation\SocialiteProvider;
 use App\Models\Finance\RechargeOrder;
 use App\Models\Finance\WithdrawOrder;
+use App\Models\Foundation\Socialite;
+use App\Models\Foundation\SocialiteAccount;
+use App\Models\Foundation\Wechat;
+use App\Models\Foundation\WechatPayment;
 use App\Models\System\Tenant;
 use App\Models\User\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -169,6 +174,36 @@ class RechargeWithdrawApiTest extends TestCase
         // 创建提现冻结余额
         $this->assertSame('70.00', (string) $this->user->refresh()->account->balance);
         $this->assertSame('30.00', (string) $this->user->account->frozen_balance);
+    }
+
+    public function test_wechat_withdraw_rejects_another_tenant_binding(): void
+    {
+        Sanctum::actingAs($this->user);
+        $this->user->account->update(['payment_password' => '520520', 'balance' => '100.00']);
+        $other = Tenant::factory()->create();
+        $wechat = Wechat::create(['tenant_id' => $this->tenant->getKey(), 'app_id' => 'wx-own', 'app_secret' => 'secret', 'name' => '公众号']);
+        WechatPayment::create(['tenant_id' => $this->tenant->getKey(), 'wechat_id' => $wechat->getKey(), 'name' => '商户', 'mch_id' => 'mch-own', 'secret' => 'secret', 'status' => true]);
+        $account = SocialiteAccount::create(['tenant_id' => $other->getKey(), 'provider' => SocialiteProvider::WeChat, 'name' => '其他', 'app_key' => 'wx-own', 'app_secret' => 'secret']);
+        Socialite::create(['tenant_id' => $other->getKey(), 'account_id' => $account->getKey(), 'provider' => SocialiteProvider::WeChat, 'provider_id' => 'other-openid', 'user_id' => $this->user->getKey()]);
+        $this->postJson('/api/withdraw', ['amount' => '30.00', 'gateway' => WithdrawGateway::Wechat->value, 'payment_password' => '520520'])
+            ->assertBadRequest()->assertJson(['message' => '请先绑定微信账号']);
+        $this->assertDatabaseCount('withdraw_orders', 0);
+        $this->assertSame('0.00', $this->user->account->fresh()->frozen_balance);
+    }
+
+    public function test_wechat_withdraw_uses_binding_for_the_merchant_app(): void
+    {
+        Sanctum::actingAs($this->user);
+        $this->user->account->update(['payment_password' => '520520', 'balance' => '100.00']);
+        $wechat = Wechat::create(['tenant_id' => $this->tenant->getKey(), 'app_id' => 'wx-own', 'app_secret' => 'secret', 'name' => '公众号']);
+        WechatPayment::create(['tenant_id' => $this->tenant->getKey(), 'wechat_id' => $wechat->getKey(), 'name' => '商户', 'mch_id' => 'mch-own', 'secret' => 'secret', 'status' => true]);
+        foreach (['wx-other', 'wx-own'] as $appId) {
+            $account = SocialiteAccount::create(['tenant_id' => $this->tenant->getKey(), 'provider' => SocialiteProvider::WeChat, 'name' => '账户', 'app_key' => $appId, 'app_secret' => 'secret']);
+            Socialite::create(['tenant_id' => $this->tenant->getKey(), 'account_id' => $account->getKey(), 'provider' => SocialiteProvider::WeChat, 'provider_id' => $appId.'-openid', 'user_id' => $this->user->getKey()]);
+        }
+        $this->postJson('/api/withdraw', ['amount' => '30.00', 'gateway' => WithdrawGateway::Wechat->value, 'payment_password' => '520520', 'account_info' => ['account' => 'forged-openid']])
+            ->assertCreated();
+        $this->assertSame('wx-own-openid', WithdrawOrder::sole()->account_info['account']);
     }
 
     public function test_withdraw_rejects_wrong_payment_password(): void

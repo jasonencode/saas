@@ -30,13 +30,6 @@ class CodesRelationManager extends RelationManager
     {
         return $schema
             ->components([
-                Forms\Components\TextInput::make('amount')
-                    ->label('金额')
-                    ->required()
-                    ->numeric()
-                    ->minValue(0.01)
-                    ->prefix('￥')
-                    ->suffix('元'),
                 Forms\Components\Select::make('status')
                     ->label(__('backend.status'))
                     ->options([
@@ -87,21 +80,17 @@ class CodesRelationManager extends RelationManager
             ->recordActions([
                 Actions\ActionGroup::make([
                     Actions\EditAction::make(),
-                    Actions\DeleteAction::make(),
                 ]),
             ]);
     }
 
     public function canEdit(Model $record): bool
     {
-        return $record->status === RedpackCodeStatus::Active;
+        return parent::canEdit($record) && $record->status === RedpackCodeStatus::Active;
     }
 
     public function canDelete(Model $record): bool
     {
-        return in_array($record->status, [
-            RedpackCodeStatus::Active,
-            RedpackCodeStatus::Failed,
-        ], true);
+        return false;
     }
 }

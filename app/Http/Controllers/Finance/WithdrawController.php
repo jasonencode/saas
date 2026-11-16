@@ -14,6 +14,7 @@ use App\Models\Finance\UserAccount;
 use App\Models\Finance\WithdrawOrder;
 use App\Models\Foundation\Socialite;
 use App\Services\Finance\UserAccountService;
+use App\Services\Finance\WechatPaymentResolver;
 use App\Services\Finance\WithdrawService;
 use App\Support\TenantResolver\TenantResolver;
 use Illuminate\Database\Eloquent\Builder;
@@ -74,8 +75,18 @@ class WithdrawController
         $accountInfo = $request->validated('account_info') ?? [];
 
         if ($request->validated('gateway') === WithdrawGateway::Wechat->value) {
+            $tenantId = TenantResolver::current()?->getKey();
+            $payment = WechatPaymentResolver::forTenant($tenantId);
+            if (!$payment || blank($payment->wechat?->app_id)) {
+                return ApiResponse::error('未配置微信支付');
+            }
             $socialite = Socialite::where('user_id', Auth::id())
                 ->where('provider', SocialiteProvider::WeChat)
+                ->where('tenant_id', $tenantId)
+                ->whereHas('account', static fn (Builder $query): Builder => $query
+                    ->where('tenant_id', $tenantId)
+                    ->where('provider', SocialiteProvider::WeChat)
+                    ->where('app_key', $payment->wechat->app_id))
                 ->first();
 
             if (!$socialite) {

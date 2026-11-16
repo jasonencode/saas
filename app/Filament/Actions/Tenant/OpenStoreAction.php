@@ -6,6 +6,7 @@ use App\Enums\Mall\AutoCompleteDays;
 use App\Models\System\Tenant;
 use App\Services\Mall\StoreService;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Support\Icons\Heroicon;
@@ -32,7 +33,7 @@ class OpenStoreAction extends Action
         $this->requiresConfirmation();
 
         $this->modalHeading('开通商城');
-        $this->modalDescription('确定要为该租户开通商城功能吗？请填写以下必填项。');
+        $this->modalDescription('确认即审批通过并开通商城，系统将记录审批人和开通配置。请填写以下必填项。');
 
         $this->fillForm(function (Tenant $tenant) {
             return [
@@ -62,7 +63,7 @@ class OpenStoreAction extends Action
         ]);
 
         $this->action(function (Tenant $tenant, array $data): void {
-            service(StoreService::class)->openStore($tenant, $data);
+            service(StoreService::class)->openStore($tenant, $data, Filament::auth()->user());
 
             $this->successNotificationTitle('商城开通成功');
             $this->success();

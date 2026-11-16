@@ -7,12 +7,25 @@ use App\Contracts\Authenticatable;
 use App\Contracts\Policy;
 use App\Enums\System\PolicyType;
 use App\Models\System\ScheduleRunLog;
+use Illuminate\Foundation\Auth\User;
 
 class ScheduleRunLogPolicy extends Policy
 {
     protected string $modelName = '计划任务日志';
 
     protected string $groupName = '系统管理';
+
+    /**
+     * 审计资料的删除限制同样适用于平台超管
+     */
+    public function before(User $user, string $ability = ''): ?bool
+    {
+        if (in_array($ability, ['delete', 'deleteAny'], true)) {
+            return false;
+        }
+
+        return parent::before($user);
+    }
 
     #[PolicyName('列表', type: PolicyType::Page)]
     public function viewAny(Authenticatable $user): bool

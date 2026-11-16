@@ -4,7 +4,6 @@ namespace App\Filament\Backend\Clusters\Setting\Resources\ApiLogs\Tables;
 
 use App\Enums\System\HttpMethod;
 use App\Filament\Tables\Columns\UserInfoColumn;
-use Filament\Actions;
 use Filament\Forms\Components\TextInput;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -85,11 +84,6 @@ class ApiLogsTable
                             fn (Builder $query, $code): Builder => $query->where('status_code', $code)
                         );
                     }),
-            ])
-            ->toolbarActions([
-                Actions\BulkActionGroup::make([
-                    Actions\DeleteBulkAction::make(),
-                ]),
             ]);
     }
 }

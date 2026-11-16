@@ -73,13 +73,6 @@ class RealnamesTable
                     ApproveRealnameAction::make(),
                     RejectRealnameAction::make(),
                 ]),
-            ])
-            ->toolbarActions([
-                Actions\BulkActionGroup::make([
-                    Actions\DeleteBulkAction::make(),
-                    Actions\ForceDeleteBulkAction::make(),
-                    Actions\RestoreBulkAction::make(),
-                ]),
             ]);
     }
 }
