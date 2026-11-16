@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
         Model::unguard();
 
         $this->call([
+            AdministratorSeeder::class,
             ExpressTableSeeder::class,
             SystemTableSeeder::class,
             ShortRegionTableSeeder::class,
