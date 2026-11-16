@@ -23,6 +23,10 @@ return new class extends Migration {
                 ->nullable()
                 ->index()
                 ->comment('下单使用的微信商户配置ID');
+            $table->unsignedBigInteger('alipay_id')
+                ->nullable()
+                ->index()
+                ->comment('下单使用的支付宝配置ID');
             $table->string('gateway', 32)
                 ->index()
                 ->comment('支付网关');

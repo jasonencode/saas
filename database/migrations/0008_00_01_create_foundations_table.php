@@ -98,6 +98,15 @@ return new class extends Migration {
             $table->text('alipay_public_key')
                 ->nullable()
                 ->comment('支付宝公钥');
+            $table->text('app_public_cert')
+                ->nullable()
+                ->comment('应用公钥证书（PEM）');
+            $table->text('alipay_public_cert')
+                ->nullable()
+                ->comment('支付宝公钥证书（PEM）');
+            $table->text('alipay_root_cert')
+                ->nullable()
+                ->comment('支付宝根证书（PEM）');
             $table->easyStatus();
             $table->timestamps();
             $table->softDeletes();

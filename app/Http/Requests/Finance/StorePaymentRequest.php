@@ -20,6 +20,7 @@ class StorePaymentRequest extends BaseFormRequest
             'amount' => 'nullable|numeric|min:0.01',
             'gateway' => ['required', 'string', Rule::in([
                 PaymentGateway::Wechat->value,
+                PaymentGateway::Alipay->value,
                 PaymentGateway::Balance->value,
             ])],
             'paymentable_type' => ['required', 'string', Rule::in(PaymentableResolver::keys())],

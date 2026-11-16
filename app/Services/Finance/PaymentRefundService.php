@@ -14,6 +14,7 @@ use App\Models\Finance\PaymentRefund;
 use App\Models\Finance\UserAccount;
 use App\Models\Finance\UserAccountLog;
 use App\Models\Mall\Refund;
+use App\Services\Foundation\AlipayService;
 use App\Services\Foundation\WechatPaymentService;
 use App\Services\Mall\RefundService;
 use Illuminate\Database\Eloquent\Model;
@@ -459,6 +460,7 @@ class PaymentRefundService implements ServiceInterface
     {
         return match ($payment->gateway) {
             PaymentGateway::Wechat => $this->refundToWechat($payment, $refund),
+            PaymentGateway::Alipay => $this->refundToAlipay($payment, $refund),
             PaymentGateway::Balance => [
                 'channel_no' => null,
                 'completed' => $this->refundToBalance($payment, $refund),
@@ -507,6 +509,29 @@ class PaymentRefundService implements ServiceInterface
             // PROCESSING 表示微信侧异步处理中，保持 Processing 状态等待人工核对
             'completed' => $status === 'SUCCESS',
         ];
+    }
+
+    /**
+     * 支付宝退款（原路退回）
+     *
+     * @param  PaymentOrder  $payment  支付单
+     * @param  PaymentRefund  $refund  退款单
+     *
+     * @throws RuntimeException 配置缺失或通道未受理
+     *
+     * @return array{channel_no: string|null, completed: bool} 支付宝交易号与是否已退款成功
+     */
+    private function refundToAlipay(PaymentOrder $payment, PaymentRefund $refund): array
+    {
+        $config = AlipayResolver::forPayment($payment, requireEnabled: false);
+
+        return service(AlipayService::class)->refund(
+            payment: $config,
+            outTradeNo: $payment->no,
+            outRequestNo: $refund->no,
+            amount: (string) $refund->amount,
+            reason: $refund->reason,
+        );
     }
 
     /**

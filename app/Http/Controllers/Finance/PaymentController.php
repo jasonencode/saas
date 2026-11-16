@@ -14,14 +14,17 @@ use App\Http\Responses\ApiResponse;
 use App\Models\Finance\PaymentOrder;
 use App\Models\Finance\PaymentRefund;
 use App\Models\Foundation\Socialite;
+use App\Services\Finance\AlipayResolver;
 use App\Services\Finance\PaymentableResolver;
 use App\Services\Finance\PaymentRefundService;
 use App\Services\Finance\PaymentService;
 use App\Services\Finance\WechatPaymentResolver;
+use App\Services\Foundation\AlipayService;
 use App\Services\Foundation\WechatPaymentService;
 use App\Services\System\EventLogService;
 use App\Support\TenantResolver\TenantResolver;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -70,12 +73,24 @@ class PaymentController
             return ApiResponse::error('缺少租户上下文，无法发起微信支付');
         }
 
+        if ($gateway === PaymentGateway::Alipay && !$tenantId) {
+            return ApiResponse::error('缺少租户上下文，无法发起支付宝支付');
+        }
+
         $wechatPayment = $gateway === PaymentGateway::Wechat
             ? WechatPaymentResolver::forTenant($tenantId)
             : null;
 
         if ($gateway === PaymentGateway::Wechat && !$wechatPayment) {
             return ApiResponse::error('未配置微信支付');
+        }
+
+        $alipay = $gateway === PaymentGateway::Alipay
+            ? AlipayResolver::forTenant($tenantId)
+            : null;
+
+        if ($gateway === PaymentGateway::Alipay && !$alipay) {
+            return ApiResponse::error('未配置支付宝支付');
         }
 
         try {
@@ -123,6 +138,7 @@ class PaymentController
             'amount' => $amount,
             'gateway' => $gateway,
             'wechat_payment_id' => $wechatPayment?->getKey(),
+            'alipay_id' => $alipay?->getKey(),
             'expired_at' => now()->addMinutes(30),
             'ip' => $request->ip(),
             'user_agent' => $request->userAgent(),
@@ -182,6 +198,7 @@ class PaymentController
         return match ($payment->gateway) {
             PaymentGateway::Balance => $this->payBalance($request, $payment),
             PaymentGateway::Wechat => $this->payWechat($payment),
+            PaymentGateway::Alipay => $this->payAlipay($payment),
             default => ApiResponse::error('暂不支持该支付方式'),
         };
     }
@@ -286,14 +303,70 @@ class PaymentController
     }
 
     /**
+     * 支付宝支付（获取跳转地址/表单）
+     *
+     * @param  PaymentOrder  $payment  支付单
+     *
+     * @return JsonResponse 支付跳转信息
+     */
+    private function payAlipay(PaymentOrder $payment): JsonResponse
+    {
+        try {
+            $alipay = AlipayResolver::forPayment($payment);
+        } catch (RuntimeException $e) {
+            return ApiResponse::error($e->getMessage());
+        }
+
+        if (!$payment->alipay_id) {
+            $payment->update(['alipay_id' => $alipay->getKey()]);
+        }
+
+        $paymentable = $payment->paymentable;
+
+        if (!$paymentable) {
+            return ApiResponse::error('支付关联业务已删除');
+        }
+
+        try {
+            $payableAmount = service(PaymentService::class)->payableAmountFor($paymentable);
+        } catch (InvalidArgumentException|RuntimeException $e) {
+            return ApiResponse::error($e->getMessage());
+        }
+
+        if (bccomp((string) $payment->amount, $payableAmount, 2) !== 0) {
+            return ApiResponse::error('订单金额已变更，请刷新后重试');
+        }
+
+        try {
+            $result = service(AlipayService::class)->pay(
+                payment: $alipay,
+                orderNo: $payment->no,
+                amount: $payableAmount,
+                subject: $paymentable->title ?? '订单支付',
+                notifyUrl: route('payments.notify', $payment->getKey()),
+            );
+        } catch (Throwable $e) {
+            report($e);
+
+            return ApiResponse::error('支付宝下单失败，请稍后重试');
+        }
+
+        return ApiResponse::success($result);
+    }
+
+    /**
      * 微信支付回调
      *
      * @param  PaymentOrder  $payment  支付单
      *
      * @return JsonResponse 处理结果
      */
-    public function notify(PaymentOrder $payment): JsonResponse
+    public function notify(PaymentOrder $payment): JsonResponse|Response
     {
+        if ($payment->gateway === PaymentGateway::Alipay) {
+            return $this->alipayNotify($payment);
+        }
+
         if ($payment->gateway !== PaymentGateway::Wechat) {
             return response()->json(['code' => 'FAIL', 'message' => '支付单不支持微信回调']);
         }
@@ -382,6 +455,83 @@ class PaymentController
 
             // 不回传内部异常信息，避免把 SQL / 验签细节暴露给渠道
             return response()->json(['code' => 'FAIL', 'message' => '支付回调处理失败']);
+        }
+    }
+
+    /**
+     * 支付宝异步回调
+     *
+     * 支付宝要求成功返回纯文本 success，失败返回 fail 以便重试；验签由 SDK 完成。
+     *
+     * @param  PaymentOrder  $payment  支付单
+     */
+    private function alipayNotify(PaymentOrder $payment): Response
+    {
+        try {
+            $alipay = AlipayResolver::forPayment($payment, requireEnabled: false);
+            $data = service(AlipayService::class)->handleNotify($alipay);
+
+            service(EventLogService::class)->write('payment.notify_received', '收到支付宝回调', null, $payment, null, [
+                'out_trade_no' => $data['out_trade_no'] ?? null,
+                'trade_status' => $data['trade_status'] ?? null,
+                'trade_no' => $data['trade_no'] ?? null,
+                'alipay_id' => $alipay->getKey(),
+            ]);
+
+            if ((string) ($data['out_trade_no'] ?? '') !== $payment->no) {
+                service(EventLogService::class)->write('payment.notify_rejected', '支付宝回调单号不匹配', null, $payment, null, [
+                    'out_trade_no' => $data['out_trade_no'] ?? null,
+                ]);
+
+                return response('fail');
+            }
+
+            if (!in_array($data['trade_status'] ?? null, ['TRADE_SUCCESS', 'TRADE_FINISHED'], true)) {
+                // 非成功状态（等待付款/已关闭等）确认收到即可，不推进业务
+                return response('success');
+            }
+
+            $paidAmount = (string) ($data['total_amount'] ?? '');
+
+            if ($paidAmount === '' || bccomp($paidAmount, (string) $payment->amount, 2) !== 0) {
+                service(EventLogService::class)->write('payment.notify_rejected', '支付宝回调金额与支付单不一致', null, $payment, null, [
+                    'callback_amount' => $paidAmount,
+                    'payment_amount' => $payment->amount,
+                ]);
+
+                return response('fail');
+            }
+
+            if (isset($data['app_id']) && (string) $data['app_id'] !== (string) $alipay->app_id) {
+                service(EventLogService::class)->write('payment.notify_rejected', '支付宝回调应用ID不匹配', null, $payment, null, [
+                    'app_id' => $data['app_id'],
+                ]);
+
+                return response('fail');
+            }
+
+            DB::transaction(function () use ($payment, $data, $paidAmount): void {
+                service(PaymentService::class)->markPaidWithBusiness(
+                    payment: $payment,
+                    paymentNo: $data['trade_no'] ?? null,
+                    paidAmount: $paidAmount,
+                );
+            });
+
+            return response('success');
+        } catch (Throwable $e) {
+            report($e);
+
+            service(EventLogService::class)->write(
+                'payment.notify_failed',
+                '支付宝回调处理失败',
+                null,
+                $payment,
+                $e->getMessage(),
+                ['exception' => $e::class]
+            );
+
+            return response('fail');
         }
     }
 

@@ -25,18 +25,22 @@ class AlipayForm
                 Forms\Components\TextInput::make('app_id')
                     ->label('AppId')
                     ->required(),
-                Forms\Components\Textarea::make('public_key')
-                    ->label('应用公钥')
-                    ->rows(8)
-                    ->nullable(),
                 Forms\Components\Textarea::make('private_key')
                     ->label('应用私钥')
                     ->rows(8)
-                    ->nullable(),
-                Forms\Components\Textarea::make('alipay_public_key')
-                    ->label('支付宝公钥')
+                    ->helperText('从支付宝密钥工具导出，PKCS#8 或 PKCS#1 均兼容'),
+                Forms\Components\Textarea::make('app_public_cert')
+                    ->label('应用公钥证书')
                     ->rows(8)
-                    ->nullable(),
+                    ->helperText('PEM 内容（应用公钥证书 appCertPublicKey_*.crt）'),
+                Forms\Components\Textarea::make('alipay_public_cert')
+                    ->label('支付宝公钥证书')
+                    ->rows(8)
+                    ->helperText('PEM 内容（支付宝公钥证书 alipayCertPublicKey_RSA2.crt）'),
+                Forms\Components\Textarea::make('alipay_root_cert')
+                    ->label('支付宝根证书')
+                    ->rows(8)
+                    ->helperText('PEM 内容（支付宝根证书 alipayRootCert.crt）'),
             ]);
     }
 }

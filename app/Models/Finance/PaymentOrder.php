@@ -39,6 +39,7 @@ class PaymentOrder extends Model
             'amount' => 'decimal:2',
             'paid_amount' => 'decimal:2',
             'wechat_payment_id' => 'integer',
+            'alipay_id' => 'integer',
             'paid_at' => 'datetime',
             'expired_at' => 'datetime',
         ];

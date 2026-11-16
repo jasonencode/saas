@@ -259,7 +259,7 @@ class PaymentRefundServiceTest extends TestCase
 
     public function test_execute_unsupported_gateway_fails(): void
     {
-        $payment = $this->createPayment(gateway: PaymentGateway::Alipay, amount: 100);
+        $payment = $this->createPayment(gateway: PaymentGateway::Manual, amount: 100);
         $refund = $this->service->create($payment, 100);
         $this->service->approve($refund, 9);
 
