@@ -113,10 +113,10 @@
 
 ### FND-10 ｜ 低 ｜ 文件 URL
 
-**私有文件 URL 回退为永久 URL；OSS 临时签名失败返回 false 触发类型错误**
+**私有文件 URL 永久回退已修；OSS 临时签名失败仍未归一化**
 
 - **位置**：`app/Support/helpers.php:109-122`、`app/Support/Filesystem/Adapters/OssAdapter.php:455-481`
-- **失败场景**：私有盘不支持临时 URL 时返回永久链接（实名照片/发票 PDF）；OSS 失败返回 false 而 `temporary_file_url(): ?string` 会 TypeError 500。
+- **当前场景（2026-11-16 复核）**：不支持临时 URL 时已返回 null，不再公开永久链接；OSS 失败返回 false 会在当前非 strict_types helper 中转换为空字符串（PHP 8.5 实测），没有得到有效 URL/null。原“必 TypeError 500”判断已更正。
 - **修复建议**：不支持临时 URL 时抛异常或走应用内签名路由；OSS 失败抛异常，helper 做 `is_string` 判断。
 
 ---
@@ -142,19 +142,28 @@
 
 ---
 
-## 修复状态回填（2026-11-15）
+## 修复状态回填（2026-11-16 逐项复核）
 
-> 逐条状态与 `docs/todos/reviews-2026-11-14-遗留问题-2026-11-15.md` 保持一致。
+> 与 [遗留问题待办](../../todos/reviews-2026-11-14-遗留问题-2026-11-15.md) 保持一致；本节为当前状态，前文检查当日快照不能替代复核结论。
 
-- ✅ 已修复：FND-01（短信调试默认关闭）、FND-02（AES-256-GCM）、FND-03（密钥回显，同 BE-09）、FND-04（同 INF-10：API 侧限 5MB + MIME 推断扩展名；`config/livewire.php` 临时盘默认改私有 `local`，2026-11-16 收口）、FND-05（上传规则按 `user_id` + 私有盘校验，并校验磁盘文件实体存在；2026-11-16 复核补齐实体校验与注释示例）、FND-06（上传可见性服务端决定）、FND-09（RSA 死代码删除）、FND-10（私有文件不下发永久链接）
-- ⚠️ 部分修复：FND-07（公众号/小程序 `getConfig()` 已落地并接入测试/登录；支付宝 `getConfig()` 与 `AlipayService` 仍为半成品，待产品确认接入或删除）
-- ✅ 已修复：FND-08（「测试配置」改取 access_token 验证 AppID/Secret，JSON 解析失败回退统一业务提示）
+| 范围 | P0 | P1 | P2 | P3 | 修复结果 |
+|---|---:|---:|---:|---:|---:|
+| 本轮 | 1/1 | 1/1 | 3/6 | 1/2 | 6/10 |
+
+- ✅ 已修复：FND-01、FND-02、FND-04、FND-06、FND-08、FND-09。
+- ⚠️ **FND-03 / P2**：多数密钥表单+Hidden 已补；AlipayForm private_key nullable，漏空值不修改保护。
+- ⚠️ **FND-05 / P2**：UploadFileExistsRule 实体校验已补；匿名不收窄，RealnameController::resolveUploadFilePaths() 无 user_id/判空。
+- ✅ **FND-07 / P2**：支付宝改为证书模式（应用公钥/支付宝公钥/根证书 PEM）并接入网页支付、异步回调验签/金额/app_id 校验、原路退款；公众号/小程序配置读取已接入；`AlipayConfigTest` 覆盖证书临时文件与租户解析。
+- ⚠️ **FND-10 / P3**：helpers.php:117/OssAdapter.php:455：永久 URL 回退删除；false 仍透传，PHP 8.5 实测为空字符串。
+- ⏳ 待修复：无。
+
+FND-03 与 BE-09 共用支付宝表单残余；FND-05 的实体校验已补，但匿名规则与实名二次路径回填未完全收窄。FND-10 模拟 OSS 签名返回 false 时 helper 实际返回空字符串，原“必 TypeError”说法已更正。
 
 ---
 
 ## 七、修复优先级
 
-1. **P0**：FND-01（固定验证码）。
-2. **P1**：FND-02（加密完整性）、FND-04（上传 RCE/DoS）、FND-05（实名照片链路）。
-3. **P2**：FND-03（密钥展示）、FND-06（可见性）、FND-08（微信测试）。
-4. **P3**：FND-07/09/10。
+仅列当前未完成项，级别按问题明细统计：
+
+- **P2**：FND-03、FND-05、FND-07。
+- **P3**：FND-10。
