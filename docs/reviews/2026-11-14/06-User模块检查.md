@@ -188,7 +188,7 @@
 - ✅ 已修复：USER-01、USER-02、USER-04、USER-05、USER-06、USER-07、USER-08、USER-09、USER-10、USER-11、USER-14。
 - ⚠️ **USER-03 / P1**：MiniProgramController::phone()：login_code/mp_openid 已有；仍全局首个配置、匹配手机号用户名，无 Socialite 写入。
 - ➖ **USER-12 / P2**：产品确认维持现状（仅防重复绑定；推广员资格/时间窗不采用），退出跟踪。
-- ⏳ **USER-13 / P2**：LoginController.php:98：仍 base64_encode，未注册解码消费端，直接 Bearer 不可用。
+- ✅ **USER-13 / P2**：LoginController 返回 Sanctum 明文令牌（`id|hash`）供 Bearer 消费，签名参数显式转 string；TenantTokenApiTest 覆盖。
 
 USER-05 的 14 天 TTL 与改密吊销已核对。复核期间合入 `60501e1e`：USER-09 的 delete/attach 已包事务（代码核验，暂无独立失败回滚测试），USER-11 注册整体事务并在 profile/account 初始化缺失时回滚；RegisterApiTest 含失败回滚用例通过。USER-13 仍是租户签名登录接口的 Base64 令牌，不能由普通用户令牌测试代替。
 

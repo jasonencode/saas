@@ -239,7 +239,7 @@
 | 本轮 | 1/1 | 6/6 | 11/12 | 2/3 | 20/22 |
 
 - ✅ 已修复：MALL-01、MALL-02、MALL-06、MALL-27、MALL-07、MALL-04、MALL-05、MALL-28、MALL-29、MALL-30、MALL-31、MALL-09、MALL-13、MALL-15、MALL-14、MALL-16、MALL-17。
-- ⚠️ **MALL-03 / P2**：Verify::assertSameTenant()/PickupVerify::search()：面板内校验已补；无面板租户跳过。
+- ✅ **MALL-03 / P2**：Verify::assertSameTenant()：面板按当前租户，命令/队列按操作者所属租户，平台超管可跨租户；PickupVerifyTenantTest 覆盖。
 - ⏳ 待修复：无。
 
 MALL-08 在复核期间合入 `bcd56f76`：API 接收 freight_amount，服务层按剩余可退运费封顶；RefundFlowTest 11 例通过，含用户申报与封顶两例。
