@@ -8,6 +8,7 @@ use App\Models\Foundation\UploadFile;
 use App\Models\User\User;
 use App\Models\User\UserRealname;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -105,6 +106,30 @@ class RealnameApiTest extends TestCase
             'id_card_front' => $front->path,
             'id_card_back' => $back->path,
         ]);
+    }
+
+    public function test_private_upload_can_be_submitted_and_public_upload_is_rejected(): void
+    {
+        config(['filesystems.default' => 'public', 'filesystems.private' => 'local']);
+        Storage::fake('local');
+        Storage::fake('public');
+        Sanctum::actingAs($this->user, ['API']);
+
+        $front = $this->postJson('/api/system/upload/realname', ['file' => UploadedFile::fake()->image('front.jpg')])->assertOk();
+        $back = $this->postJson('/api/system/upload/realname', ['file' => UploadedFile::fake()->image('back.jpg')])->assertOk();
+        $this->assertDatabaseHas('upload_files', ['id' => $front->json('uuid'), 'disk' => 'local', 'user_id' => $this->user->id]);
+        Storage::disk('public')->assertMissing($front->json('path'));
+
+        $public = $this->postJson('/api/system/upload/image', ['file' => UploadedFile::fake()->image('public.jpg')])->assertOk();
+        $payload = ['type' => RealnameType::Personal->value, 'name' => '张三', 'id_card_number' => self::ID_CARD, 'id_card_front' => $public->json('uuid'), 'id_card_back' => $back->json('uuid')];
+        $this->postJson('/api/user/realname', $payload)->assertUnprocessable()->assertJsonValidationErrors('id_card_front');
+        $payload['id_card_front'] = $front->json('uuid');
+        $this->postJson('/api/user/realname', $payload)->assertCreated();
+    }
+
+    public function test_private_upload_requires_authentication(): void
+    {
+        $this->postJson('/api/system/upload/realname', ['file' => UploadedFile::fake()->image('front.jpg')])->assertUnauthorized();
     }
 
     public function test_submit_personal_requires_all_fields(): void

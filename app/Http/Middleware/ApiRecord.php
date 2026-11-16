@@ -50,6 +50,7 @@ class ApiRecord
      */
     private const array SKIP_PATHS = [
         'api/upload/*',
+        'api/system/upload/*',
         'api/payments/*/notify',
         'api/payments/refunds/*/notify',
     ];

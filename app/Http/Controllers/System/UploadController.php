@@ -34,6 +34,14 @@ class UploadController extends Controller
     }
 
     /**
+     * 上传实名材料，由服务端固定写入私有磁盘并记录当前用户归属
+     */
+    public function realname(UploadRequest $request): JsonResponse
+    {
+        return ApiResponse::success($this->service->save($request->validated('file'), FileVisibility::Private, $request->user()));
+    }
+
+    /**
      * 上传多张图片
      *
      * @param  UploadsRequest  $request  上传请求
