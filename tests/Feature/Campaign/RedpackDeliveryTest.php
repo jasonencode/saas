@@ -18,9 +18,12 @@ use App\Models\Foundation\Wechat;
 use App\Models\Foundation\WechatPayment;
 use App\Models\System\Tenant;
 use App\Models\User\User;
+use App\Services\Campaign\RedpackTransferService;
 use App\Services\Foundation\WechatPaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Mockery\MockInterface;
+use RuntimeException;
 use Tests\TestCase;
 use Yansongda\Supports\Collection;
 
@@ -132,5 +135,114 @@ class RedpackDeliveryTest extends TestCase
         }
 
         return [$record, $payment];
+    }
+
+    public function test_waiting_for_confirmation_is_not_a_completed_transfer(): void
+    {
+        foreach ([false, true] as $lottery) {
+            [$record] = $this->fixture($lottery);
+            $this->mock(WechatPaymentService::class, function (MockInterface $mock): void {
+                $mock->shouldReceive('sendRedpack')->once()->andReturn(new Collection(['state' => 'WAIT_USER_CONFIRM', 'package_info' => 'confirm-package']));
+            });
+            ($lottery ? new SendLotteryRedpackJob($record) : new SendRedpackJob($record))->handle();
+            $this->assertSame($lottery ? LotteryPrizeStatus::Sending : RedpackCodeStatus::Sending, $record->fresh()->status);
+            if ($lottery) {
+                $this->assertNull($record->fresh()->fulfilled_at);
+            }
+        }
+    }
+
+    public function test_reconciliation_uses_original_merchant_and_validates_identity_and_amount(): void
+    {
+        foreach ([false, true] as $lottery) {
+            [$record, $payment] = $this->fixture($lottery);
+            $this->mock(WechatPaymentService::class, function (MockInterface $mock): void {
+                $mock->shouldReceive('sendRedpack')->once()->andReturn(new Collection(['state' => 'WAIT_USER_CONFIRM', 'package_info' => 'confirm-package']));
+            });
+            ($lottery ? new SendLotteryRedpackJob($record) : new SendRedpackJob($record))->handle();
+            $payment->update(['status' => false]);
+            WechatPayment::create(['tenant_id' => $payment->tenant_id, 'wechat_id' => $payment->wechat_id, 'name' => '新商户', 'mch_id' => 'new-merchant', 'secret' => 'test', 'status' => true]);
+            $payload = ['state' => 'SUCCESS', 'out_bill_no' => $record->fresh()->bill_no, 'mch_id' => $payment->mch_id, 'appid' => $payment->wechat->app_id, 'openid' => 'openid-'.$payment->tenant_id, 'transfer_amount' => 888];
+
+            $this->mock(WechatPaymentService::class, function (MockInterface $mock) use ($payment, $record, $payload): void {
+                $mock->shouldReceive('queryRedpack')->twice()->withArgs(fn ($original, $bill): bool => $original->is($payment) && $bill === $record->fresh()->bill_no)->andReturn(new Collection(array_replace($payload, ['transfer_amount' => 999])), new Collection($payload));
+                $mock->shouldNotReceive('sendRedpack');
+            });
+            try {
+                service(RedpackTransferService::class)->reconcile($record->fresh());
+                $this->fail('Expected transfer mismatch');
+            } catch (RuntimeException $exception) {
+                $this->assertStringContainsString('不匹配', $exception->getMessage());
+            }
+            $this->assertSame($lottery ? LotteryPrizeStatus::Sending : RedpackCodeStatus::Sending, $record->fresh()->status);
+            service(RedpackTransferService::class)->reconcile($record->fresh());
+            service(RedpackTransferService::class)->reconcile($record->fresh());
+            $this->assertSame($lottery ? LotteryPrizeStatus::Fulfilled : RedpackCodeStatus::Sent, $record->fresh()->status);
+        }
+    }
+
+    public function test_failed_or_cancelled_transfers_never_become_completed(): void
+    {
+        foreach ([false, true] as $lottery) {
+            foreach (['FAIL', 'CANCELLED', 'TRANSFERING'] as $state) {
+                [$record] = $this->fixture($lottery);
+                $this->mock(WechatPaymentService::class, fn (MockInterface $mock) => $mock->shouldReceive('sendRedpack')->once()->andReturn(new Collection(['state' => $state])));
+                ($lottery ? new SendLotteryRedpackJob($record) : new SendRedpackJob($record))->handle();
+                $expected = $state === 'TRANSFERING' ? ($lottery ? LotteryPrizeStatus::Sending : RedpackCodeStatus::Sending) : ($lottery ? LotteryPrizeStatus::Cancelled : RedpackCodeStatus::Failed);
+                $this->assertSame($expected, $record->fresh()->status);
+            }
+        }
+    }
+
+    public function test_confirmation_is_only_exposed_to_recipient(): void
+    {
+        [$record, $payment] = $this->fixture();
+        $this->mock(WechatPaymentService::class, fn (MockInterface $mock) => $mock->shouldReceive('sendRedpack')->once()->andReturn(new Collection(['state' => 'WAIT_USER_CONFIRM', 'package_info' => 'confirm-package'])));
+        (new SendRedpackJob($record))->handle();
+        $service = service(RedpackTransferService::class);
+        $this->assertSame(['app_id' => $payment->wechat->app_id, 'mch_id' => $payment->mch_id, 'package_info' => 'confirm-package'], $service->confirmation($record->fresh(), $record->user));
+        $this->assertNull($service->confirmation($record->fresh(), User::factory()->create()));
+        $this->assertNull($service->confirmation($record->fresh(), null));
+    }
+
+    public function test_timeout_reconciliation_retries_only_a_confirmed_missing_original_bill(): void
+    {
+        foreach ([false, true] as $lottery) {
+            [$record, $payment] = $this->fixture($lottery);
+            $this->mock(WechatPaymentService::class, fn (MockInterface $mock) => $mock->shouldReceive('sendRedpack')->once()->andThrow(new RuntimeException('timeout')));
+            try {
+                ($lottery ? new SendLotteryRedpackJob($record) : new SendRedpackJob($record))->handle();
+            } catch (RuntimeException $exception) {
+                $this->assertSame('timeout', $exception->getMessage());
+            }
+            $this->assertSame($lottery ? LotteryPrizeStatus::Sending : RedpackCodeStatus::Sending, $record->fresh()->status);
+            $bill = $record->fresh()->bill_no;
+            DB::table($record->getTable())->where('id', $record->id)->update(['updated_at' => now()->subMinutes(10)]);
+            $payment->update(['status' => false]);
+
+            $this->mock(WechatPaymentService::class, function (MockInterface $mock) use ($payment, $bill): void {
+                $mock->shouldReceive('queryRedpack')->once()->withArgs(fn ($original, $no): bool => $original->is($payment) && $no === $bill)->andReturnNull();
+                $mock->shouldReceive('sendRedpack')->once()->withArgs(fn ($original, $openid, $amount, $no, $extra, $enabled): bool => $original->is($payment) && $no === $bill && $amount === 888 && !$enabled)->andReturn(new Collection(['out_bill_no' => $bill, 'state' => 'SUCCESS']));
+            });
+            $this->artisan('redpack:reconcile-transfers')->assertExitCode(0);
+            $this->assertSame($lottery ? LotteryPrizeStatus::Fulfilled : RedpackCodeStatus::Sent, $record->fresh()->status);
+            $this->assertSame($bill, $record->fresh()->bill_no);
+        }
+    }
+
+    public function test_query_errors_do_not_trigger_resending(): void
+    {
+        [$record] = $this->fixture();
+        $this->mock(WechatPaymentService::class, fn (MockInterface $mock) => $mock->shouldReceive('sendRedpack')->once()->andReturn(new Collection([])));
+        (new SendRedpackJob($record))->handle();
+        $this->assertSame(RedpackCodeStatus::Sending, $record->fresh()->status);
+        $this->assertSame('UNKNOWN', $record->fresh()->transfer['state']);
+        DB::table('redpack_codes')->where('id', $record->id)->update(['updated_at' => now()->subMinutes(10)]);
+        $this->mock(WechatPaymentService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('queryRedpack')->once()->andThrow(new RuntimeException('query timeout'));
+            $mock->shouldNotReceive('sendRedpack');
+        });
+        $this->artisan('redpack:reconcile-transfers')->assertExitCode(1);
+        $this->assertSame(RedpackCodeStatus::Sending, $record->fresh()->status);
     }
 }

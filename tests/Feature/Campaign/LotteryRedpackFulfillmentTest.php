@@ -126,7 +126,7 @@ class LotteryRedpackFulfillmentTest extends TestCase
                     && $openid === 'openid_test'
                     && $amount === 888
                     && str_starts_with($billNo, 'LP'))
-                ->andReturn(new Collection(['out_bill_no' => 'LP-TEST']));
+                ->andReturnUsing(fn ($payment, $openid, $amount, $billNo) => new Collection(['out_bill_no' => $billNo, 'state' => 'SUCCESS']));
         });
 
         (new SendLotteryRedpackJob($record))->handle();
@@ -138,7 +138,7 @@ class LotteryRedpackFulfillmentTest extends TestCase
         $this->assertNotNull($record->bill_no);
     }
 
-    public function test_job_reuses_bill_no_on_retry(): void
+    public function test_job_keeps_unknown_transfer_sending_and_skips_blind_retry(): void
     {
         [$record, $payment] = $this->fixtureWithWechatUser(['amount' => 8.88]);
         $record->update(['bill_no' => 'LP-EXISTING']);
@@ -147,7 +147,7 @@ class LotteryRedpackFulfillmentTest extends TestCase
 
         $this->mock(WechatPaymentService::class, function (MockInterface $mock) use (&$calls): void {
             $mock->shouldReceive('sendRedpack')
-                ->twice()
+                ->once()
                 ->withArgs(fn ($payment, $openid, $amount, $billNo): bool => $billNo === 'LP-EXISTING')
                 ->andReturnUsing(function () use (&$calls): Collection {
                     $calls++;
@@ -164,7 +164,7 @@ class LotteryRedpackFulfillmentTest extends TestCase
         }
 
         $this->assertSame(1, $calls);
-        $this->assertSame(LotteryPrizeStatus::Pending, $record->fresh()->status);
+        $this->assertSame(LotteryPrizeStatus::Sending, $record->fresh()->status);
 
         try {
             (new SendLotteryRedpackJob($record->fresh()))->handle();
@@ -172,7 +172,7 @@ class LotteryRedpackFulfillmentTest extends TestCase
             // 同上
         }
 
-        $this->assertSame(2, $calls);
+        $this->assertSame(1, $calls);
         $this->assertSame('LP-EXISTING', $record->fresh()->bill_no);
     }
 

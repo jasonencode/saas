@@ -35,6 +35,7 @@ class ScheduleRunLogManualTest extends TestCase
             'seckill:sync-status',
             'seckill:reconcile',
             'redpack:expire',
+            'redpack:reconcile-transfers',
             'lottery:expire',
             'app:mall:order-auto-sign',
             'app:mall:order-auto-close',

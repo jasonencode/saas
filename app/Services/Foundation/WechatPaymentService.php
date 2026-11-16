@@ -7,6 +7,8 @@ use App\Models\Foundation\WechatPayment;
 use EasyWeChat\Kernel\Exceptions\InvalidArgumentException;
 use Illuminate\Support\Str;
 use Yansongda\Artful\Exception\ContainerException;
+use Yansongda\Artful\Exception\InvalidParamsException;
+use Yansongda\Artful\Exception\InvalidResponseException;
 use Yansongda\Pay\Pay;
 use Yansongda\Pay\Plugin\Wechat\V3\Pay\Refund\QueryPlugin as QueryRefundPlugin;
 use Yansongda\Pay\Provider\Wechat;
@@ -197,10 +199,12 @@ class WechatPaymentService implements ServiceInterface
         int $amount,
         string $billNo,
         array $extra = [],
+        bool $requireEnabled = true,
     ): Collection {
-        $wechat = $this->initPayment($payment);
+        $wechat = $this->initPayment($payment, $requireEnabled);
 
         $params = [
+            '_action' => 'mch_transfer',
             'appid' => $payment->wechat?->app_id ?? '',
             'out_bill_no' => $billNo,
             'transfer_scene_id' => $extra['transfer_scene_id'] ?? '1000',
@@ -245,6 +249,28 @@ class WechatPaymentService implements ServiceInterface
     }
 
     /**
+     * 查询原商户转账单，配置停用后仍允许对账
+     */
+    public function queryRedpack(WechatPayment $payment, string $billNo): ?Collection
+    {
+        $wechat = $this->initPayment($payment, requireEnabled: false);
+
+        try {
+            return $wechat->query(['_action' => 'mch_transfer', 'out_bill_no' => $billNo]);
+        } catch (InvalidResponseException $exception) {
+            $response = $exception->response;
+
+            if ($response instanceof Collection && $response->get('code') === 'RESOURCE_NOT_EXISTS') {
+                return null;
+            }
+
+            throw $exception;
+        } finally {
+            $payment->cleanupTempFiles();
+        }
+    }
+
+    /**
      * 初始化微信支付
      *
      * @param  WechatPayment  $payment  微信支付配置
@@ -273,6 +299,10 @@ class WechatPaymentService implements ServiceInterface
      *
      * @param  WechatPayment  $payment  微信支付配置
      * @param  bool  $requireEnabled  是否要求配置启用（已停用配置仍需接收原回调）
+     *
+     * @throws ContainerException
+     * @throws InvalidArgumentException
+     * @throws InvalidParamsException
      *
      * @return array 解密后的回调业务数据
      */

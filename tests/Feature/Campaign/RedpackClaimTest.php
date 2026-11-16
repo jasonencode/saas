@@ -6,6 +6,7 @@ use App\Enums\Campaign\RedpackCodeStatus;
 use App\Jobs\Campaign\SendRedpackJob;
 use App\Models\Campaign\Redpack;
 use App\Models\Campaign\RedpackCode;
+use App\Models\Foundation\Wechat;
 use App\Models\Foundation\WechatPayment;
 use App\Models\System\Tenant;
 use App\Models\User\User;
@@ -264,9 +265,10 @@ class RedpackClaimTest extends TestCase
             'bill_no' => 'RP-EXISTING',
         ]);
 
+        $wechat = Wechat::create(['tenant_id' => $tenant->id, 'name' => '测试应用', 'app_id' => 'wx-test', 'app_secret' => 'test', 'status' => true]);
         $payment = WechatPayment::create([
             'tenant_id' => $tenant->getKey(),
-            'wechat_id' => 1,
+            'wechat_id' => $wechat->id,
             'name' => '测试商户',
             'mch_id' => 'mch_test',
             'secret' => 'secret_test',
@@ -277,7 +279,7 @@ class RedpackClaimTest extends TestCase
             $mock->shouldReceive('sendRedpack')
                 ->once()
                 ->withArgs(fn ($payment, $openid, $amount, $billNo): bool => $billNo === 'RP-EXISTING' && $amount === 1000)
-                ->andReturn(new Collection(['out_bill_no' => 'RP-EXISTING']));
+                ->andReturn(new Collection(['out_bill_no' => 'RP-EXISTING', 'state' => 'SUCCESS']));
         });
 
         $job = Mockery::mock(SendRedpackJob::class, [$code])->makePartial();
@@ -314,9 +316,10 @@ class RedpackClaimTest extends TestCase
             'user_id' => $user->getKey(),
         ]);
 
+        $wechat = Wechat::create(['tenant_id' => $activityTenant->id, 'name' => '活动应用', 'app_id' => 'wx-activity', 'app_secret' => 'test', 'status' => true]);
         WechatPayment::create([
             'tenant_id' => $activityTenant->getKey(),
-            'wechat_id' => 1,
+            'wechat_id' => $wechat->id,
             'name' => '活动租户商户',
             'mch_id' => 'mch_activity',
             'secret' => 'secret_test',
@@ -327,7 +330,7 @@ class RedpackClaimTest extends TestCase
             $mock->shouldReceive('sendRedpack')
                 ->once()
                 ->withArgs(fn ($payment, $openid, $amount, $billNo): bool => $payment->mch_id === 'mch_activity' && $amount === 1000)
-                ->andReturn(new Collection(['out_bill_no' => 'RP-TENANT']));
+                ->andReturnUsing(fn ($payment, $openid, $amount, $billNo) => new Collection(['out_bill_no' => $billNo, 'state' => 'SUCCESS']));
         });
 
         $job = Mockery::mock(SendRedpackJob::class, [$code])->makePartial();

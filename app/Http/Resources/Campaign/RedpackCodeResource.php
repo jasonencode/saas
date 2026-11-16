@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Campaign;
 
+use App\Services\Campaign\RedpackTransferService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -13,6 +14,7 @@ class RedpackCodeResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            'transfer_confirmation' => service(RedpackTransferService::class)->confirmation($this->resource, $request->user()),
             'code' => $this->resource->code,
             'amount' => (float) $this->resource->amount,
             'status' => $this->resource->status->value,

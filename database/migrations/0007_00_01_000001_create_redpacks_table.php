@@ -51,6 +51,9 @@ return new class extends Migration {
                 ->index()
                 ->default('active')
                 ->comment('领取状态');
+            $table->json('transfer')
+                ->nullable()
+                ->comment('转账原商户、接收者、金额与渠道状态快照');
             $table->string('bill_no', 64)
                 ->nullable()
                 ->unique()

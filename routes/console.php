@@ -35,6 +35,11 @@ Schedule::command('redpack:expire')
     ->daily()
     ->onOneServer();
 
+Schedule::command('redpack:reconcile-transfers')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // 抽奖奖品过期：标记已结束活动的待兑奖记录
 Schedule::command('lottery:expire')
     ->daily()

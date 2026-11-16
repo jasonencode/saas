@@ -138,6 +138,9 @@ return new class extends Migration {
             $table->jsonb('prize_detail')
                 ->nullable()
                 ->comment('中奖时奖品配置快照');
+            $table->json('transfer')
+                ->nullable()
+                ->comment('转账原商户、接收者、金额与渠道状态快照');
             $table->string('bill_no', 64)
                 ->nullable()
                 ->unique()

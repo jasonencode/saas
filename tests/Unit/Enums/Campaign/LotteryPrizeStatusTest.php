@@ -10,6 +10,7 @@ class LotteryPrizeStatusTest extends TestCase
     public function test_enum_has_correct_values(): void
     {
         $this->assertSame('pending', LotteryPrizeStatus::Pending->value);
+        $this->assertSame('sending', LotteryPrizeStatus::Sending->value);
         $this->assertSame('fulfilled', LotteryPrizeStatus::Fulfilled->value);
         $this->assertSame('expired', LotteryPrizeStatus::Expired->value);
         $this->assertSame('cancelled', LotteryPrizeStatus::Cancelled->value);
@@ -18,6 +19,7 @@ class LotteryPrizeStatusTest extends TestCase
     public function test_enum_from_string(): void
     {
         $this->assertSame(LotteryPrizeStatus::Pending, LotteryPrizeStatus::from('pending'));
+        $this->assertSame(LotteryPrizeStatus::Sending, LotteryPrizeStatus::from('sending'));
         $this->assertSame(LotteryPrizeStatus::Fulfilled, LotteryPrizeStatus::from('fulfilled'));
         $this->assertSame(LotteryPrizeStatus::Expired, LotteryPrizeStatus::from('expired'));
         $this->assertSame(LotteryPrizeStatus::Cancelled, LotteryPrizeStatus::from('cancelled'));
@@ -30,7 +32,7 @@ class LotteryPrizeStatusTest extends TestCase
 
     public function test_enum_has_all_cases(): void
     {
-        $this->assertCount(4, LotteryPrizeStatus::cases());
+        $this->assertCount(5, LotteryPrizeStatus::cases());
     }
 
     public function test_pending_label_and_color(): void

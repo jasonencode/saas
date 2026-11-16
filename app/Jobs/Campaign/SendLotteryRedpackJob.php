@@ -7,7 +7,7 @@ use App\Enums\Foundation\SocialiteProvider;
 use App\Jobs\BaseJob;
 use App\Models\Campaign\LotteryPrizeRecord;
 use App\Models\Foundation\WechatPayment;
-use App\Services\Foundation\WechatPaymentService;
+use App\Services\Campaign\RedpackTransferService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
@@ -41,6 +41,10 @@ class SendLotteryRedpackJob extends BaseJob
         try {
             $this->send();
         } catch (InvalidArgumentException $exception) {
+            if ($this->record->fresh()->transfer !== null) {
+                throw $exception;
+            }
+
             // 可预期失败不消耗重试：记录原因保留待兑奖，供运营人工处理（CAMP-06）
             $this->record->update([
                 'status' => LotteryPrizeStatus::Pending,
@@ -54,7 +58,9 @@ class SendLotteryRedpackJob extends BaseJob
 
             return;
         } catch (\Throwable $exception) {
-            $this->record->update(['status' => LotteryPrizeStatus::Pending]);
+            if ($this->record->fresh()->transfer === null) {
+                $this->record->update(['status' => LotteryPrizeStatus::Pending]);
+            }
 
             throw $exception;
         }
@@ -99,13 +105,11 @@ class SendLotteryRedpackJob extends BaseJob
             throw new InvalidArgumentException('用户未绑定微信，无法发放');
         }
 
-        $billNo = (string) $this->record->bill_no;
-
-        service(WechatPaymentService::class)->sendRedpack(
+        service(RedpackTransferService::class)->send(
+            record: $this->record,
             payment: $payment,
             openid: $openid,
             amount: (int) bcmul((string) $amount, '100', 0),
-            billNo: $billNo,
             extra: [
                 'transfer_scene_id' => '1000',
                 'act_name' => $this->record->lottery?->name ?? '抽奖活动',
@@ -115,11 +119,6 @@ class SendLotteryRedpackJob extends BaseJob
             ],
         );
 
-        $this->record->update([
-            'status' => LotteryPrizeStatus::Fulfilled,
-            'fulfillment_note' => '微信转账发放',
-            'fulfilled_at' => now(),
-        ]);
     }
 
     /**
@@ -130,7 +129,7 @@ class SendLotteryRedpackJob extends BaseJob
         return DB::transaction(function (): bool {
             $record = LotteryPrizeRecord::query()->whereKey($this->record->getKey())->lockForUpdate()->first();
 
-            if ($record === null || $record->status !== LotteryPrizeStatus::Pending) {
+            if ($record === null || $record->status !== LotteryPrizeStatus::Pending || $record->transfer !== null) {
                 return false;
             }
 

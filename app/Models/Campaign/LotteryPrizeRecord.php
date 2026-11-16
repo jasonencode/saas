@@ -6,16 +6,19 @@ use App\Enums\Campaign\LotteryPrizeStatus;
 use App\Enums\Campaign\LotteryPrizeType;
 use App\Models\Model;
 use App\Models\User\User;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Unguarded]
+#[Hidden(['transfer'])]
 class LotteryPrizeRecord extends Model
 {
     protected function casts(): array
     {
         return [
             'type' => LotteryPrizeType::class,
+            'transfer' => 'array',
             'status' => LotteryPrizeStatus::class,
             'prize_detail' => 'json',
             'fulfilled_at' => 'datetime',

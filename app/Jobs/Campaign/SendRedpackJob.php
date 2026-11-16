@@ -8,7 +8,7 @@ use App\Jobs\BaseJob;
 use App\Models\Campaign\RedpackCode;
 use App\Models\Foundation\WechatPayment;
 use App\Models\User\User;
-use App\Services\Foundation\WechatPaymentService;
+use App\Services\Campaign\RedpackTransferService;
 use EasyWeChat\Kernel\Exceptions\InvalidArgumentException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Queue\Attributes\Timeout;
@@ -69,14 +69,12 @@ class SendRedpackJob extends BaseJob
             return;
         }
 
-        $billNo = (string) $this->code->bill_no;
-
         try {
-            service(WechatPaymentService::class)->sendRedpack(
+            service(RedpackTransferService::class)->send(
+                record: $this->code,
                 payment: $payment,
                 openid: $openid,
                 amount: (int) bcmul((string) $this->code->amount, '100', 0),
-                billNo: $billNo,
                 extra: [
                     'transfer_scene_id' => '1000',
                     'act_name' => $redpack->name,
@@ -86,9 +84,10 @@ class SendRedpackJob extends BaseJob
                 ],
             );
 
-            $this->code->update(['status' => RedpackCodeStatus::Sent]);
         } catch (\Throwable $e) {
-            $this->code->update(['status' => RedpackCodeStatus::Failed]);
+            if ($this->code->fresh()->transfer === null) {
+                $this->code->update(['status' => RedpackCodeStatus::Failed]);
+            }
 
             throw $e;
         }
@@ -102,7 +101,7 @@ class SendRedpackJob extends BaseJob
         return DB::transaction(function (): bool {
             $code = RedpackCode::query()->whereKey($this->code->getKey())->lockForUpdate()->first();
 
-            if ($code === null || !in_array($code->status, [RedpackCodeStatus::Claimed, RedpackCodeStatus::Failed], true)) {
+            if ($code === null || $code->transfer !== null || !in_array($code->status, [RedpackCodeStatus::Claimed, RedpackCodeStatus::Failed], true)) {
                 return false;
             }
 

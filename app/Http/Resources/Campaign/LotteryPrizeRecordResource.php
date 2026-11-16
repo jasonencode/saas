@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Campaign;
 
+use App\Services\Campaign\RedpackTransferService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -13,6 +14,7 @@ class LotteryPrizeRecordResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            'transfer_confirmation' => service(RedpackTransferService::class)->confirmation($this->resource, $request->user()),
             'lottery_prize_record_id' => $this->resource->id,
             'lottery_draw_id' => $this->resource->lottery_draw_id,
             'lottery_id' => $this->resource->lottery_id,
