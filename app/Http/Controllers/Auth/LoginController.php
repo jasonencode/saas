@@ -48,10 +48,10 @@ class LoginController extends Controller
      */
     public function tenant(TenantTokenRequest $request): JsonResponse
     {
-        $appKey = $request->safe()->string('app_key');
+        $appKey = (string) $request->safe()->string('app_key');
         $timestamp = $request->safe()->integer('timestamp');
-        $nonce = $request->safe()->string('nonce');
-        $signature = $request->safe()->string('signature');
+        $nonce = (string) $request->safe()->string('nonce');
+        $signature = (string) $request->safe()->string('signature');
 
         // 查找租户
         $tenant = Tenant::where('app_key', $appKey)->first();
@@ -95,7 +95,8 @@ class LoginController extends Controller
         $token = $tenant->createToken('Tenant', ['API'], Carbon::now()->addHours(2));
 
         return ApiResponse::success([
-            'access_token' => base64_encode($token->plainTextToken),
+            // 直接返回 Sanctum 明文令牌（`id|hash`），前端以 `Authorization: Bearer <token>` 消费
+            'access_token' => $token->plainTextToken,
             'token_type' => 'Bearer',
             'expires_in' => 7200, // 2 小时（秒）
         ]);
