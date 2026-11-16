@@ -11,6 +11,7 @@ use App\Models\Campaign\LotteryPrize;
 use App\Models\Campaign\LotteryPrizeRecord;
 use App\Models\Foundation\Socialite;
 use App\Models\Foundation\SocialiteAccount;
+use App\Models\Foundation\Wechat;
 use App\Models\Foundation\WechatPayment;
 use App\Models\System\Tenant;
 use App\Models\User\User;
@@ -240,9 +241,11 @@ class LotteryRedpackFulfillmentTest extends TestCase
             $this->bindWechat($tenant, $user);
         }
 
+        $wechat = Wechat::create(['tenant_id' => $tenant->id, 'name' => '测试应用', 'app_id' => 'app_key_test', 'app_secret' => 'test', 'status' => true]);
+
         $payment = WechatPayment::create([
             'tenant_id' => $tenant->getKey(),
-            'wechat_id' => 1,
+            'wechat_id' => $wechat->id,
             'name' => '测试商户',
             'mch_id' => 'mch_test',
             'secret' => 'secret_test',

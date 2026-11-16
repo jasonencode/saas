@@ -11,6 +11,7 @@ use App\Services\Foundation\WechatPaymentService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -33,8 +34,7 @@ class SendLotteryRedpackJob extends BaseJob
      */
     public function handle(): void
     {
-        // 幂等：仅待兑奖状态处理（已兑奖 / 已取消 / 已过期不重复打款）
-        if ($this->record->status !== LotteryPrizeStatus::Pending) {
+        if (!$this->claimForSending()) {
             return;
         }
 
@@ -43,6 +43,7 @@ class SendLotteryRedpackJob extends BaseJob
         } catch (InvalidArgumentException $exception) {
             // 可预期失败不消耗重试：记录原因保留待兑奖，供运营人工处理（CAMP-06）
             $this->record->update([
+                'status' => LotteryPrizeStatus::Pending,
                 'fulfillment_note' => '发放失败：'.$exception->getMessage(),
             ]);
 
@@ -52,6 +53,10 @@ class SendLotteryRedpackJob extends BaseJob
             ]);
 
             return;
+        } catch (\Throwable $exception) {
+            $this->record->update(['status' => LotteryPrizeStatus::Pending]);
+
+            throw $exception;
         }
     }
 
@@ -75,24 +80,26 @@ class SendLotteryRedpackJob extends BaseJob
             throw new InvalidArgumentException('中奖用户不存在');
         }
 
+        $tenantId = (int) ($this->record->lottery?->tenant_id ?? 0);
+        $payment = $this->paymentForTenant($tenantId);
+
+        if (!$payment) {
+            throw new InvalidArgumentException('未配置可用的微信支付商户');
+        }
+
         $openid = $user->socialites()
-            ->whereHas('account', fn (Builder $query) => $query->where('provider', SocialiteProvider::WeChat))
+            ->where('tenant_id', $tenantId)
+            ->whereHas('account', fn (Builder $query) => $query
+                ->where('tenant_id', $tenantId)
+                ->where('provider', SocialiteProvider::WeChat)
+                ->where('app_key', $payment->wechat?->app_id ?? ''))
             ->value('provider_id');
 
         if (empty($openid)) {
             throw new InvalidArgumentException('用户未绑定微信，无法发放');
         }
 
-        $payment = $this->paymentForTenant((int) ($this->record->lottery?->tenant_id ?? 0));
-
-        if (!$payment) {
-            throw new InvalidArgumentException('未配置可用的微信支付商户');
-        }
-
-        // 复用已生成的商户单号：队列重试时渠道按 out_bill_no 去重，避免重复打款
-        $billNo = $this->record->bill_no ?: 'LP'.date('YmdHis').Str::random(6);
-
-        $this->record->update(['bill_no' => $billNo]);
+        $billNo = (string) $this->record->bill_no;
 
         service(WechatPaymentService::class)->sendRedpack(
             payment: $payment,
@@ -113,6 +120,28 @@ class SendLotteryRedpackJob extends BaseJob
             'fulfillment_note' => '微信转账发放',
             'fulfilled_at' => now(),
         ]);
+    }
+
+    /**
+     * 锁内确定商户单号并抢占发送权，发送中及终态记录不可重复处理
+     */
+    private function claimForSending(): bool
+    {
+        return DB::transaction(function (): bool {
+            $record = LotteryPrizeRecord::query()->whereKey($this->record->getKey())->lockForUpdate()->first();
+
+            if ($record === null || $record->status !== LotteryPrizeStatus::Pending) {
+                return false;
+            }
+
+            $record->update([
+                'bill_no' => $record->bill_no ?: 'LP'.date('YmdHis').Str::random(6),
+                'status' => LotteryPrizeStatus::Sending,
+            ]);
+            $this->record = $record;
+
+            return true;
+        });
     }
 
     /**

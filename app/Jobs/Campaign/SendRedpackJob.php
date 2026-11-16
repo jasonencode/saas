@@ -7,11 +7,13 @@ use App\Enums\Foundation\SocialiteProvider;
 use App\Jobs\BaseJob;
 use App\Models\Campaign\RedpackCode;
 use App\Models\Foundation\WechatPayment;
+use App\Models\User\User;
 use App\Services\Foundation\WechatPaymentService;
 use EasyWeChat\Kernel\Exceptions\InvalidArgumentException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Yansongda\Artful\Exception\ContainerException;
@@ -34,14 +36,7 @@ class SendRedpackJob extends BaseJob
      */
     public function handle(): void
     {
-        // 幂等：已发放/已禁用的红包码不再重复打款
-        if ($this->code->status === RedpackCodeStatus::Sent) {
-            return;
-        }
-
-        if ($this->code->status === RedpackCodeStatus::Disabled) {
-            $this->markFailed('红包码已禁用');
-
+        if (!$this->claimForSending()) {
             return;
         }
 
@@ -60,13 +55,6 @@ class SendRedpackJob extends BaseJob
             return;
         }
 
-        $openid = $this->getWechatOpenid($user);
-        if (empty($openid)) {
-            $this->markFailed('用户未绑定微信，无法发放');
-
-            return;
-        }
-
         $payment = $this->getWechatPayment((int) $redpack->tenant_id);
         if (!$payment) {
             $this->markFailed('未配置可用的微信支付商户');
@@ -74,13 +62,14 @@ class SendRedpackJob extends BaseJob
             return;
         }
 
-        // 复用已生成的商户单号：队列重试时渠道按 out_bill_no 去重，避免重复打款
-        $billNo = $this->code->bill_no ?: 'RP'.date('YmdHis').Str::random(6);
+        $openid = $this->getWechatOpenid($user, $payment, (int) $redpack->tenant_id);
+        if (empty($openid)) {
+            $this->markFailed('用户未绑定微信，无法发放');
 
-        $this->code->update([
-            'bill_no' => $billNo,
-            'status' => RedpackCodeStatus::Sending,
-        ]);
+            return;
+        }
+
+        $billNo = (string) $this->code->bill_no;
 
         try {
             service(WechatPaymentService::class)->sendRedpack(
@@ -106,6 +95,28 @@ class SendRedpackJob extends BaseJob
     }
 
     /**
+     * 锁内确定商户单号并抢占发送权，拒绝并发任务和旧模型快照
+     */
+    private function claimForSending(): bool
+    {
+        return DB::transaction(function (): bool {
+            $code = RedpackCode::query()->whereKey($this->code->getKey())->lockForUpdate()->first();
+
+            if ($code === null || !in_array($code->status, [RedpackCodeStatus::Claimed, RedpackCodeStatus::Failed], true)) {
+                return false;
+            }
+
+            $code->update([
+                'bill_no' => $code->bill_no ?: 'RP'.date('YmdHis').Str::random(6),
+                'status' => RedpackCodeStatus::Sending,
+            ]);
+            $this->code = $code;
+
+            return true;
+        });
+    }
+
+    /**
      * 静默失败分支：置为发放失败并记录原因，避免钱未出、单仍停在已领取
      */
     protected function markFailed(string $reason): void
@@ -124,10 +135,15 @@ class SendRedpackJob extends BaseJob
      *
      * provider 存放在 socialite_accounts 上，经 account 关联过滤（socialites 表无 provider 列）。
      */
-    protected function getWechatOpenid($user): ?string
+    protected function getWechatOpenid(User $user, WechatPayment $payment, int $tenantId): ?string
     {
         return $user->socialites()
-            ->whereHas('account', fn (Builder $query) => $query->where('provider', SocialiteProvider::WeChat))
+            ->where('tenant_id', $tenantId)
+            ->whereHas('account', fn (Builder $query) => $query
+                ->where('tenant_id', $tenantId)
+                ->where('provider', SocialiteProvider::WeChat)
+                ->where('app_key', $payment->wechat?->app_id ?? ''))
+
             ->value('provider_id');
     }
 
