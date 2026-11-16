@@ -13,6 +13,25 @@ class ApiRecordMaskingTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_actual_password_change_fields_are_masked_even_on_failure(): void
+    {
+        $request = Request::create('/api/user/safe/password', 'PUT', [
+            'old_pass' => 'old-test-only',
+            'new_pass' => 'new-test-only',
+            're_pass' => 'new-test-only',
+            'nested' => ['re_password' => 'pay-test-only'],
+        ]);
+        $response = new Response('validation failed', 422);
+
+        app(ApiRecord::class)->handle($request, static fn (): Response => $response);
+
+        $input = json_decode(ApiLog::query()->firstOrFail()->input, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('***', $input['old_pass']);
+        $this->assertSame('***', $input['new_pass']);
+        $this->assertSame('***', $input['re_pass']);
+        $this->assertSame('***', $input['nested']['re_password']);
+    }
+
     public function test_request_and_response_secrets_are_masked_before_logging(): void
     {
         $request = Request::create('/api/auth/password', 'POST', [
