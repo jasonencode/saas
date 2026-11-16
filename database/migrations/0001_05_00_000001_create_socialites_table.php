@@ -35,6 +35,10 @@ return new class extends Migration {
             $table->tenant();
             $table->unsignedBigInteger('account_id')
                 ->index();
+            $table->string('provider', 64)
+                ->nullable()
+                ->index()
+                ->comment('三方平台类型');
             $table->unsignedBigInteger('user_id')
                 ->nullable()
                 ->comment('关联的用户ID');
