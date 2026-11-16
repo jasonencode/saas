@@ -27,7 +27,6 @@ pnpm-lock.yaml
 /packages/
 /config/debugbar.php
 /app/Console/Commands/Test/*.php
-.github
 .junie
 .cursor
 /.atomcode/
