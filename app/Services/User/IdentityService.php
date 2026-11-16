@@ -291,19 +291,19 @@ class IdentityService implements ServiceInterface
         !$pivot && $data['start_at'] = now();
         $data['tenant_id'] = $tenantId;
 
-        $before = null;
+        $before = $existingPivot?->identity;
 
-        if ($existingPivot) {
-            // 已有该租户下的身份，先移除旧身份（只移除当前租户的）
-            $before = $existingPivot->identity;
-            DB::table('user_identity')
-                ->where('user_id', $user->getKey())
-                ->where('tenant_id', $tenantId)
-                ->delete();
-        }
+        // 切换身份必须原子：先删旧身份再挂新身份，任一失败都不能让用户失去身份
+        DB::transaction(function () use ($user, $identity, $data, $tenantId, $existingPivot): void {
+            if ($existingPivot) {
+                DB::table('user_identity')
+                    ->where('user_id', $user->getKey())
+                    ->where('tenant_id', $tenantId)
+                    ->delete();
+            }
 
-        // 添加新身份
-        $user->identities()->attach($identity->getKey(), $data);
+            $user->identities()->attach($identity->getKey(), $data);
+        });
 
         $this->generateIdentityLog(
             user: $user,

@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\Finance\UserAccount;
 use App\Models\System\Tenant;
 use App\Models\User\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
+use RuntimeException;
 use Tests\TestCase;
 
 class RegisterApiTest extends TestCase
@@ -122,6 +125,29 @@ class RegisterApiTest extends TestCase
         $response->assertCreated();
 
         $this->assertDatabaseHas('users', ['username' => 'tenantlessuser']);
+    }
+
+    public function test_register_rolls_back_user_when_account_initialization_fails(): void
+    {
+        // 让账户初始化固定失败（User::created 会捕获并上报，注册链路需整体回滚）
+        Event::listen('eloquent.creating: '.UserAccount::class, static function (): void {
+            throw new RuntimeException('模拟账户创建失败');
+        });
+
+        try {
+            $response = $this->postJson('/api/auth/register', [
+                'username' => 'halfinituser',
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+            ]);
+        } finally {
+            Event::forget('eloquent.creating: '.UserAccount::class);
+        }
+
+        $response->assertStatus(400);
+
+        // 注册必须整体回滚，不能留下有用户无账户的半初始化账号
+        $this->assertDatabaseMissing('users', ['username' => 'halfinituser']);
     }
 
     public function test_register_fails_with_duplicate_username(): void
