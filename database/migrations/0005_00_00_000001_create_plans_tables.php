@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Finance\PlanTrigger;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -15,6 +16,10 @@ return new class extends Migration {
                 ->comment('计划名称');
             $table->string('alias', 64)
                 ->comment('租户内唯一标识');
+            $table->string('trigger', 32)
+                ->default(PlanTrigger::Manual->value)
+                ->index()
+                ->comment('触发方式:枚举值');
             $table->string('description')
                 ->nullable()
                 ->comment('计划描述');
@@ -56,6 +61,8 @@ return new class extends Migration {
                 ->comment('结算计划ID');
             $table->user();
             $table->morphs('target');
+            // 同一计划对同一目标只允许一张凭据，防止事件重复触发导致重复结算
+            $table->unique(['plan_id', 'target_type', 'target_id']);
             $table->string('status', 32)
                 ->index()
                 ->comment('结算状态:枚举值');
