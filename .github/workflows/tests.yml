@@ -39,8 +39,8 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
-          extensions: bcmath, gd, intl, mbstring, pcntl, pdo_pgsql, pdo_sqlite, redis, zip
+          php-version: '8.5'
+          extensions: bcmath, gd, gmp, intl, mbstring, pcntl, pdo_pgsql, pdo_sqlite, redis, zip
           coverage: none
 
       - name: Install dependencies
@@ -52,7 +52,9 @@ jobs:
           php artisan key:generate
 
       - name: Check code style
-        run: vendor/bin/pint --test
+        run: |
+          vendor/bin/pint --format agent
+          git diff --exit-code
 
       - name: Run tests (SQLite)
         run: php artisan test --compact
