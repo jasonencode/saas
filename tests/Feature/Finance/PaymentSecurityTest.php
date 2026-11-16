@@ -57,7 +57,7 @@ class PaymentSecurityTest extends TestCase
 
     public function test_store_creates_payment_for_own_order_and_locks_tenant(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
         $order = $this->createOrder();
 
         $this->postJson('/api/payments', [
@@ -79,7 +79,7 @@ class PaymentSecurityTest extends TestCase
     {
         $other = User::factory()->create();
         $order = $this->createOrder($other);
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/payments', [
             'gateway' => PaymentGateway::Balance->value,
@@ -90,7 +90,7 @@ class PaymentSecurityTest extends TestCase
 
     public function test_store_reuses_pending_payment(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
         $order = $this->createOrder();
 
         $first = $this->postJson('/api/payments', [
@@ -111,7 +111,7 @@ class PaymentSecurityTest extends TestCase
 
     public function test_store_rejects_payment_without_business_subject(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/payments', [
             'gateway' => PaymentGateway::Balance->value,
@@ -124,7 +124,7 @@ class PaymentSecurityTest extends TestCase
 
     public function test_store_rejects_payment_without_paymentable_id(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/payments', [
             'gateway' => PaymentGateway::Balance->value,
@@ -137,7 +137,7 @@ class PaymentSecurityTest extends TestCase
 
     public function test_store_rejects_unsupported_paymentable_type(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/payments', [
             'gateway' => PaymentGateway::Balance->value,
@@ -321,14 +321,14 @@ class PaymentSecurityTest extends TestCase
         $this->user->delete();
 
         $viewer = User::factory()->create();
-        Sanctum::actingAs($viewer);
+        Sanctum::actingAs($viewer, ['API']);
 
         $this->getJson("/api/payments/{$payment->id}")->assertNotFound();
     }
 
     public function test_wechat_payment_uses_the_binding_for_its_tenant_and_app(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
         $wechat = Wechat::create(['tenant_id' => $this->tenant->getKey(), 'app_id' => 'wx-own', 'app_secret' => 'secret', 'name' => '公众号']);
         $config = $this->createWechatPaymentConfig();
         $config->update(['wechat_id' => $wechat->getKey(), 'status' => true]);

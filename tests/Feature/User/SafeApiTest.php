@@ -17,7 +17,7 @@ class SafeApiTest extends TestCase
     public function test_payment_password_status_defaults_to_false(): void
     {
         $user = $this->makeUser();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->getJson('/api/user/safe/payment-password/status')
             ->assertOk()
@@ -28,7 +28,7 @@ class SafeApiTest extends TestCase
     {
         $user = $this->makeUser();
         $user->account->update(['payment_password' => '654321']);
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->getJson('/api/user/safe/payment-password/status')
             ->assertOk()
@@ -40,7 +40,7 @@ class SafeApiTest extends TestCase
     public function test_can_set_payment_password(): void
     {
         $user = $this->makeUser();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->postJson('/api/user/safe/payment-password', [
             'password' => '520520',
@@ -56,7 +56,7 @@ class SafeApiTest extends TestCase
     public function test_set_payment_password_requires_confirmation_match(): void
     {
         $user = $this->makeUser();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->postJson('/api/user/safe/payment-password', [
             'password' => '520520',
@@ -70,7 +70,7 @@ class SafeApiTest extends TestCase
     public function test_set_payment_password_rejects_invalid_passwords(): void
     {
         $user = $this->makeUser();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $invalid = ['1234567', 'abc123', '111111', '123456', '789012', '987654'];
 
@@ -91,7 +91,7 @@ class SafeApiTest extends TestCase
     {
         $user = $this->makeUser();
         $user->account->update(['payment_password' => '520520']);
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->putJson('/api/user/safe/payment-password', [
             'old_password' => '520520',
@@ -106,7 +106,7 @@ class SafeApiTest extends TestCase
     {
         $user = $this->makeUser();
         $user->account->update(['payment_password' => '520520']);
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->putJson('/api/user/safe/payment-password', [
             'old_password' => '102938',
@@ -122,7 +122,7 @@ class SafeApiTest extends TestCase
     {
         $user = $this->makeUser();
         $user->account->update(['payment_password' => '520520']);
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->putJson('/api/user/safe/payment-password', [
             'password' => '102938',
@@ -158,7 +158,7 @@ class SafeApiTest extends TestCase
             'ip' => '127.0.0.1',
             'user_agent' => 'Test Agent',
         ]);
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->getJson('/api/user/safe/records')
             ->assertOk()

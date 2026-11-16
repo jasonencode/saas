@@ -132,7 +132,7 @@ class LotteryApiTest extends TestCase
         $lottery = Lottery::factory()->create();
         LotteryPrize::factory()->none()->create(['lottery_id' => $lottery->id]);
         $user = User::factory()->create();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->postJson('/api/campaign/lotteries/'.$lottery->id.'/draw')
             ->assertOk()
@@ -145,7 +145,7 @@ class LotteryApiTest extends TestCase
         $lottery = Lottery::factory()->create(['max_draws_per_user' => 1]);
         LotteryPrize::factory()->none()->create(['lottery_id' => $lottery->id]);
         $user = User::factory()->create();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->postJson('/api/campaign/lotteries/'.$lottery->id.'/draw')->assertOk();
 
@@ -162,7 +162,7 @@ class LotteryApiTest extends TestCase
         $user->tenants()->attach($tenant);
         $lottery = Lottery::factory()->create(['tenant_id' => $otherTenant->id]);
         LotteryPrize::factory()->none()->create(['lottery_id' => $lottery->id]);
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->withHeader('X-Tenant-Id', (string) $tenant->id)
             ->postJson('/api/campaign/lotteries/'.$lottery->id.'/draw')
@@ -177,7 +177,7 @@ class LotteryApiTest extends TestCase
         $user = User::factory()->create();
         $lottery = Lottery::factory()->create(['tenant_id' => $tenant->id]);
         LotteryPrize::factory()->none()->create(['lottery_id' => $lottery->id]);
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         // 准入只看「租户头有效 + 活动属于该租户」，不依赖 user_tenant（CAMP-05）
         $this->withHeader('X-Tenant-Id', (string) $tenant->id)
@@ -202,7 +202,7 @@ class LotteryApiTest extends TestCase
         $lottery = Lottery::factory()->create(['max_draws_per_user' => 3]);
         LotteryPrize::factory()->none()->create(['lottery_id' => $lottery->id]);
         $user = User::factory()->create();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->getJson('/api/campaign/lotteries/'.$lottery->id.'/available-draws')
             ->assertOk()
@@ -220,7 +220,7 @@ class LotteryApiTest extends TestCase
         // 积分模式且未配置总次数上限：不限次数，返回 null（不再返回 PHP_INT_MAX）
         $lottery = Lottery::factory()->points()->create();
         $user = User::factory()->create();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $response = $this->getJson('/api/campaign/lotteries/'.$lottery->id.'/available-draws')
             ->assertOk();
@@ -246,13 +246,13 @@ class LotteryApiTest extends TestCase
         $me = User::factory()->create();
         $other = User::factory()->create();
 
-        Sanctum::actingAs($me);
+        Sanctum::actingAs($me, ['API']);
         $this->postJson('/api/campaign/lotteries/'.$lottery->id.'/draw')->assertOk();
 
-        Sanctum::actingAs($other);
+        Sanctum::actingAs($other, ['API']);
         $this->postJson('/api/campaign/lotteries/'.$lottery->id.'/draw')->assertOk();
 
-        Sanctum::actingAs($me);
+        Sanctum::actingAs($me, ['API']);
 
         $this->getJson('/api/campaign/lotteries/'.$lottery->id.'/draws')
             ->assertOk()
@@ -266,7 +266,7 @@ class LotteryApiTest extends TestCase
         $lottery = Lottery::factory()->create();
         LotteryPrize::factory()->none()->create(['lottery_id' => $lottery->id]);
         $user = User::factory()->create();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         // 多次抽奖制造记录（谢谢参与不算中奖）
         $this->postJson('/api/campaign/lotteries/'.$lottery->id.'/draw')->assertOk();

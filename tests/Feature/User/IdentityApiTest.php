@@ -41,7 +41,7 @@ class IdentityApiTest extends TestCase
         ]);
         $this->attachToUser($expired, endAt: now()->subDay());
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $response = $this->getJson('/api/user/identities')
             ->assertOk();
@@ -54,7 +54,7 @@ class IdentityApiTest extends TestCase
 
     public function test_identity_list_empty_when_user_has_none(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/user/identities')
             ->assertOk()
@@ -77,7 +77,7 @@ class IdentityApiTest extends TestCase
             'status' => true,
         ]);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/user/identities/available/'.$this->tenant->id)
             ->assertOk()
@@ -89,7 +89,7 @@ class IdentityApiTest extends TestCase
     {
         $emptyTenant = Tenant::factory()->create();
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/user/identities/available/'.$emptyTenant->id)
             ->assertOk()
@@ -103,7 +103,7 @@ class IdentityApiTest extends TestCase
         $identity = $this->makeIdentity();
         $this->attachToUser($identity, endAt: now()->addDays(30));
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/user/identities/'.$identity->id.'/check')
             ->assertOk()
@@ -115,7 +115,7 @@ class IdentityApiTest extends TestCase
         $identity = $this->makeIdentity();
         $this->attachToUser($identity, endAt: now()->addDays(3));
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/user/identities/'.$identity->id.'/check')
             ->assertOk()
@@ -128,7 +128,7 @@ class IdentityApiTest extends TestCase
         $identity = $this->makeIdentity();
         $this->attachToUser($identity, endAt: now()->subDay());
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/user/identities/'.$identity->id.'/check')
             ->assertOk()
@@ -140,7 +140,7 @@ class IdentityApiTest extends TestCase
     {
         $identity = $this->makeIdentity();
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/user/identities/'.$identity->id.'/check')
             ->assertOk()

@@ -39,7 +39,7 @@ class InvoiceApiTest extends TestCase
 
     public function test_can_create_invoice_title(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/user/invoice-titles', [
             'type' => InvoiceTitleType::Enterprise->value,
@@ -59,7 +59,7 @@ class InvoiceApiTest extends TestCase
 
     public function test_create_invoice_title_requires_type_and_name(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/user/invoice-titles', [])
             ->assertUnprocessable()
@@ -69,7 +69,7 @@ class InvoiceApiTest extends TestCase
 
     public function test_create_invoice_title_validates_tax_no_format(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/user/invoice-titles', [
             'type' => InvoiceTitleType::Enterprise->value,
@@ -81,7 +81,7 @@ class InvoiceApiTest extends TestCase
 
     public function test_create_invoice_title_rejects_more_than_five_titles(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         for ($i = 0; $i < 5; $i++) {
             InvoiceTitle::create([
@@ -109,7 +109,7 @@ class InvoiceApiTest extends TestCase
         $other = User::factory()->create();
         $this->makeTitle('别人的抬头', userId: $other->id);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $response = $this->getJson('/api/user/invoice-titles')
             ->assertOk();
@@ -131,7 +131,7 @@ class InvoiceApiTest extends TestCase
     {
         $title = $this->makeTitle('详情抬头');
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/user/invoice-titles/'.$title->getKey())
             ->assertOk()
@@ -143,7 +143,7 @@ class InvoiceApiTest extends TestCase
         $other = User::factory()->create();
         $title = $this->makeTitle('别人的抬头', userId: $other->id);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/user/invoice-titles/'.$title->getKey())
             ->assertForbidden();
@@ -155,7 +155,7 @@ class InvoiceApiTest extends TestCase
     {
         $title = $this->makeTitle('旧抬头');
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->putJson('/api/user/invoice-titles/'.$title->getKey(), [
             'type' => InvoiceTitleType::Personal->value,
@@ -174,7 +174,7 @@ class InvoiceApiTest extends TestCase
         $other = User::factory()->create();
         $title = $this->makeTitle('别人的抬头', userId: $other->id);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->putJson('/api/user/invoice-titles/'.$title->getKey(), [
             'type' => InvoiceTitleType::Personal->value,
@@ -193,7 +193,7 @@ class InvoiceApiTest extends TestCase
     {
         $title = $this->makeTitle('待删除抬头');
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->deleteJson('/api/user/invoice-titles/'.$title->getKey())
             ->assertNoContent();
@@ -208,7 +208,7 @@ class InvoiceApiTest extends TestCase
         $other = User::factory()->create();
         $title = $this->makeTitle('别人的抬头', userId: $other->id);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->deleteJson('/api/user/invoice-titles/'.$title->getKey())
             ->assertForbidden();
@@ -225,7 +225,7 @@ class InvoiceApiTest extends TestCase
         $first = $this->makeTitle('默认一', isDefault: true);
         $second = $this->makeTitle('默认二');
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->putJson('/api/user/invoice-titles/'.$second->getKey().'/default')
             ->assertNoContent();
@@ -247,7 +247,7 @@ class InvoiceApiTest extends TestCase
         $title = $this->makeTitle('开票抬头');
         $order = $this->makeOrder(amount: '200.00');
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/user/invoices/applications', [
             'invoice_title_id' => $title->getKey(),
@@ -266,7 +266,7 @@ class InvoiceApiTest extends TestCase
 
     public function test_apply_invoice_requires_title_and_reason(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/user/invoices/applications', [])
             ->assertUnprocessable()
@@ -280,7 +280,7 @@ class InvoiceApiTest extends TestCase
         $other = User::factory()->create();
         $order = $this->makeOrder(userId: $other->id);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/user/invoices/applications', [
             'invoice_title_id' => $title->getKey(),
@@ -296,7 +296,7 @@ class InvoiceApiTest extends TestCase
         $title = $this->makeTitle('开票抬头');
         $order = $this->makeOrder(status: OrderStatus::Canceled);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/user/invoices/applications', [
             'invoice_title_id' => $title->getKey(),
@@ -310,7 +310,7 @@ class InvoiceApiTest extends TestCase
         $title = $this->makeTitle('开票抬头');
         $order = $this->makeOrder();
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $payload = [
             'invoice_title_id' => $title->getKey(),
@@ -333,7 +333,7 @@ class InvoiceApiTest extends TestCase
         $title = $this->makeTitle('开票抬头');
         $order = $this->makeOrder();
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/user/invoices/applications', [
             'invoice_title_id' => $title->getKey(),
@@ -353,7 +353,7 @@ class InvoiceApiTest extends TestCase
         $title = $this->makeTitle('开票抬头');
         $order = $this->makeOrder();
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $id = (int) $this->postJson('/api/user/invoices/applications', [
             'invoice_title_id' => $title->getKey(),
@@ -362,7 +362,7 @@ class InvoiceApiTest extends TestCase
         ])->assertCreated()->json('application_id');
 
         $intruder = User::factory()->create();
-        Sanctum::actingAs($intruder);
+        Sanctum::actingAs($intruder, ['API']);
 
         $this->getJson('/api/user/invoices/applications/'.$id)
             ->assertForbidden();
@@ -376,7 +376,7 @@ class InvoiceApiTest extends TestCase
         $paid = $this->makeOrder(status: OrderStatus::Paid);
         $this->makeOrder(status: OrderStatus::Pending);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         // 未支付订单不出现在可开票列表
         $this->getJson('/api/user/invoices/orders')

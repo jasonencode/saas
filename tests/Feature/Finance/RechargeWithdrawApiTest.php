@@ -43,7 +43,7 @@ class RechargeWithdrawApiTest extends TestCase
 
     public function test_can_create_recharge_order(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $response = $this->postJson('/api/recharge', [
             'amount' => '100.00',
@@ -63,7 +63,7 @@ class RechargeWithdrawApiTest extends TestCase
 
     public function test_recharge_requires_amount_type_and_gateway(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/recharge', [])
             ->assertUnprocessable()
@@ -73,7 +73,7 @@ class RechargeWithdrawApiTest extends TestCase
 
     public function test_recharge_rejects_amount_below_minimum(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/recharge', [
             'amount' => '0',
@@ -102,7 +102,7 @@ class RechargeWithdrawApiTest extends TestCase
         $other = User::factory()->create();
         RechargeOrder::create($this->rechargeAttributes($other));
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/recharge')
             ->assertOk()
@@ -116,7 +116,7 @@ class RechargeWithdrawApiTest extends TestCase
     public function test_can_show_own_recharge_order(): void
     {
         $order = $this->makeRechargeOrder();
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/recharge/'.$order->id)
             ->assertOk()
@@ -127,7 +127,7 @@ class RechargeWithdrawApiTest extends TestCase
     {
         $other = User::factory()->create();
         $order = $this->makeRechargeOrder($other);
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/recharge/'.$order->id)
             ->assertForbidden();
@@ -137,7 +137,7 @@ class RechargeWithdrawApiTest extends TestCase
 
     public function test_withdraw_balance_returns_account_summary(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->user->account()->update([
             'balance' => '50.00',
@@ -154,7 +154,7 @@ class RechargeWithdrawApiTest extends TestCase
 
     public function test_can_create_alipay_withdraw_order(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         // 设置支付密码并给账户充值余额
         $this->user->account->update(['payment_password' => '520520', 'balance' => '100.00']);
@@ -178,7 +178,7 @@ class RechargeWithdrawApiTest extends TestCase
 
     public function test_wechat_withdraw_rejects_another_tenant_binding(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
         $this->user->account->update(['payment_password' => '520520', 'balance' => '100.00']);
         $other = Tenant::factory()->create();
         $wechat = Wechat::create(['tenant_id' => $this->tenant->getKey(), 'app_id' => 'wx-own', 'app_secret' => 'secret', 'name' => '公众号']);
@@ -193,7 +193,7 @@ class RechargeWithdrawApiTest extends TestCase
 
     public function test_wechat_withdraw_uses_binding_for_the_merchant_app(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
         $this->user->account->update(['payment_password' => '520520', 'balance' => '100.00']);
         $wechat = Wechat::create(['tenant_id' => $this->tenant->getKey(), 'app_id' => 'wx-own', 'app_secret' => 'secret', 'name' => '公众号']);
         WechatPayment::create(['tenant_id' => $this->tenant->getKey(), 'wechat_id' => $wechat->getKey(), 'name' => '商户', 'mch_id' => 'mch-own', 'secret' => 'secret', 'status' => true]);
@@ -208,7 +208,7 @@ class RechargeWithdrawApiTest extends TestCase
 
     public function test_withdraw_rejects_wrong_payment_password(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
         $this->user->account->update(['payment_password' => '520520', 'balance' => '100.00']);
 
         $this->postJson('/api/withdraw', [
@@ -227,7 +227,7 @@ class RechargeWithdrawApiTest extends TestCase
 
     public function test_withdraw_requires_account_info_for_alipay(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
         $this->user->account->update(['payment_password' => '520520']);
 
         $this->postJson('/api/withdraw', [
@@ -240,7 +240,7 @@ class RechargeWithdrawApiTest extends TestCase
 
     public function test_withdraw_rejects_insufficient_balance(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
         $this->user->account->update(['payment_password' => '520520', 'balance' => '10.00']);
 
         $this->postJson('/api/withdraw', [
@@ -269,7 +269,7 @@ class RechargeWithdrawApiTest extends TestCase
         $other = User::factory()->create();
         $this->makeWithdrawOrder($other);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/withdraw')
             ->assertOk()
@@ -283,7 +283,7 @@ class RechargeWithdrawApiTest extends TestCase
         $this->makeWithdrawOrder(status: WithdrawOrderStatus::Pending);
         $this->makeWithdrawOrder(status: WithdrawOrderStatus::Completed);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $response = $this->getJson('/api/withdraw?status='.WithdrawOrderStatus::Completed->value)
             ->assertOk();
@@ -300,7 +300,7 @@ class RechargeWithdrawApiTest extends TestCase
     public function test_can_show_own_withdraw_order(): void
     {
         $order = $this->makeWithdrawOrder();
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/withdraw/'.$order->id)
             ->assertOk()
@@ -311,7 +311,7 @@ class RechargeWithdrawApiTest extends TestCase
     {
         $other = User::factory()->create();
         $order = $this->makeWithdrawOrder($other);
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/withdraw/'.$order->id)
             ->assertForbidden();
@@ -321,7 +321,7 @@ class RechargeWithdrawApiTest extends TestCase
 
     public function test_can_cancel_pending_withdraw_order(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
         $this->user->account->update(['payment_password' => '520520', 'balance' => '100.00']);
 
         $orderId = (int) $this->postJson('/api/withdraw', [
@@ -347,7 +347,7 @@ class RechargeWithdrawApiTest extends TestCase
     {
         $other = User::factory()->create();
         $order = $this->makeWithdrawOrder($other);
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/withdraw/'.$order->id.'/cancel')
             ->assertForbidden();

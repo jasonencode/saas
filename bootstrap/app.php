@@ -3,6 +3,7 @@
 use App\Http\Handlers\ApiExceptionHandler;
 use App\Http\Middleware\AddDebugInfoMiddleware;
 use App\Http\Middleware\ApiRecord;
+use App\Http\Middleware\AuthenticateUser;
 use App\Http\Middleware\BlackIpList;
 use App\Http\Middleware\EnsureSingleRequest;
 use App\Http\Middleware\EnsureStoreIsOpened;
@@ -38,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
         )));
         $middleware->trustProxies(at: $trustedProxies ?: null);
         $middleware->alias([
+            'auth.user' => AuthenticateUser::class,
             'guess' => OptionalAuthenticate::class,
             'store.opened' => EnsureStoreIsOpened::class,
             'lock' => EnsureSingleRequest::class,

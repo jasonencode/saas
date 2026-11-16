@@ -27,7 +27,7 @@ Route::group([
         ->whereNumber('session');
     // 秒杀下单 (需登录)
     $router->post('seckill/sessions/{session}/orders', [SeckillController::class, 'order'])
-        ->middleware(['auth:sanctum', 'lock:seckill_order,10,combined,session'])
+        ->middleware(['auth.user', 'lock:seckill_order,10,combined,session'])
         ->whereNumber('session');
 
     // ---- 优惠券 ----
@@ -37,19 +37,19 @@ Route::group([
         ->middleware('guess:sanctum');
     // 我的优惠券列表 (需登录)
     $router->get('coupons/my', [CouponController::class, 'mine'])
-        ->middleware('auth:sanctum');
+        ->middleware('auth.user');
     // 优惠券数量统计 (需登录)
     $router->get('coupons/stats', [CouponController::class, 'stats'])
-        ->middleware('auth:sanctum');
+        ->middleware('auth.user');
     // 结算可用券 (需登录，按租户分组并返回预估抵扣)
     $router->get('coupons/available', [CouponController::class, 'available'])
-        ->middleware('auth:sanctum');
+        ->middleware('auth.user');
     // 优惠券详情 (含使用规则、适用范围)
     $router->get('coupons/{coupon}', [CouponController::class, 'show'])
         ->whereNumber('coupon');
     // 领取优惠券 (需登录)
     $router->post('coupons/{coupon}/claim', [CouponController::class, 'claim'])
-        ->middleware(['auth:sanctum', 'lock:coupon_claim,10,combined,coupon'])
+        ->middleware(['auth.user', 'lock:coupon_claim,10,combined,coupon'])
         ->whereNumber('coupon');
 
     // ---- 红包 ----
@@ -59,14 +59,14 @@ Route::group([
         ->middleware('guess:sanctum');
     // 我的红包记录 (需登录)
     $router->get('redpacks/my', [RedpackController::class, 'mine'])
-        ->middleware('auth:sanctum');
+        ->middleware('auth.user');
     // 红包活动详情
     $router->get('redpacks/{redpack}', [RedpackController::class, 'show'])
         ->middleware('guess:sanctum')
         ->whereNumber('redpack');
     // 通过红包码领取红包 (需登录)
     $router->post('redpacks/{code}/claim', [RedpackController::class, 'claim'])
-        ->middleware(['auth:sanctum', 'throttle:redpack_claim', 'lock:redpack_claim,10,resource,code'])
+        ->middleware(['auth.user', 'throttle:redpack_claim', 'lock:redpack_claim,10,resource,code'])
         ->whereAlphaNumeric('code');
 
     // ---- 抽奖 ----
@@ -78,18 +78,18 @@ Route::group([
         ->whereNumber('lottery');
     // 参与抽奖 (需登录，消耗抽奖次数)
     $router->post('lotteries/{lottery}/draw', [LotteryController::class, 'draw'])
-        ->middleware(['auth:sanctum', 'lock:lottery_draw,10,combined,lottery'])
+        ->middleware(['auth.user', 'lock:lottery_draw,10,combined,lottery'])
         ->whereNumber('lottery');
     // 我的抽奖记录 (需登录)
     $router->get('lotteries/{lottery}/draws', [LotteryController::class, 'myDraws'])
-        ->middleware('auth:sanctum')
+        ->middleware('auth.user')
         ->whereNumber('lottery');
     // 我的中奖记录 (需登录)
     $router->get('lotteries/{lottery}/prizes', [LotteryController::class, 'myPrizes'])
-        ->middleware('auth:sanctum')
+        ->middleware('auth.user')
         ->whereNumber('lottery');
     // 查询剩余抽奖次数 (需登录)
     $router->get('lotteries/{lottery}/available-draws', [LotteryController::class, 'availableDraws'])
-        ->middleware('auth:sanctum')
+        ->middleware('auth.user')
         ->whereNumber('lottery');
 });

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User\User;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Http\Request;
 
@@ -27,7 +28,9 @@ class OptionalAuthenticate extends Authenticate
         }
 
         foreach ($guards as $guard) {
-            if ($this->auth->guard($guard)->check()) {
+            $user = $this->auth->guard($guard)->user();
+
+            if ($user instanceof User && $user->tokenCan('API')) {
                 $this->auth->shouldUse($guard);
             }
         }

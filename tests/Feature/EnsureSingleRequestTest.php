@@ -23,7 +23,7 @@ class EnsureSingleRequestTest extends TestCase
             ->get('/__test/lock/user', static fn () => response('ok'));
 
         $user = User::factory()->create();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $lock = Cache::lock('test_user_'.$user->getKey(), 10);
         $this->assertTrue($lock->get());
@@ -65,7 +65,7 @@ class EnsureSingleRequestTest extends TestCase
 
         $actor = User::factory()->create();
         $target = User::factory()->create();
-        Sanctum::actingAs($actor);
+        Sanctum::actingAs($actor, ['API']);
 
         $lock = Cache::lock('test_combined_'.$actor->getKey().'_'.$target->getRouteKey(), 10);
         $this->assertTrue($lock->get());
@@ -86,7 +86,7 @@ class EnsureSingleRequestTest extends TestCase
             ->get('/__test/lock/release', static fn () => response('ok'));
 
         $user = User::factory()->create();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->getJson('/__test/lock/release')->assertOk();
 

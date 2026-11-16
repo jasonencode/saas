@@ -25,7 +25,7 @@ Route::group([
 Route::group([
     'domain' => config('custom.domains.api_domain'),
     'prefix' => 'system',
-    'middleware' => ['auth:sanctum'],
+    'middleware' => ['auth.user'],
 ], static function (Router $router) {
     // ---- 上传 ----
 

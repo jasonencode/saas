@@ -286,7 +286,7 @@ class RefundOperationsTest extends TestCase
         $refund = $this->makeRefund($order, $item, RefundType::ReturnRefund, 1);
         $refund->update(['status' => RefundStatus::Completed]);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/mall/orders/'.$order->no)
             ->assertOk()
@@ -301,7 +301,7 @@ class RefundOperationsTest extends TestCase
         $refund = $this->makeRefund($order, $item, RefundType::ReturnRefund);
         $refund->update(['status' => RefundStatus::Completed]);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/mall/orders/'.$order->no)
             ->assertOk()

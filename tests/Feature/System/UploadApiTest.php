@@ -34,7 +34,7 @@ class UploadApiTest extends TestCase
 
     public function test_can_upload_single_image(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $response = $this->postJson('/api/system/upload/image', [
             'file' => UploadedFile::fake()->image('test.jpg', 100, 100),
@@ -49,7 +49,7 @@ class UploadApiTest extends TestCase
 
     public function test_upload_records_file_metadata(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $response = $this->postJson('/api/system/upload/image', [
             'file' => UploadedFile::fake()->image('test.jpg', 100, 100),
@@ -77,7 +77,7 @@ class UploadApiTest extends TestCase
 
     public function test_upload_requires_file(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/system/upload/image', [])
             ->assertUnprocessable()
@@ -86,7 +86,7 @@ class UploadApiTest extends TestCase
 
     public function test_upload_rejects_file_over_size_limit(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
         config(['custom.uploads.max_size' => 1024]);
 
         $this->postJson('/api/system/upload/image', [
@@ -97,7 +97,7 @@ class UploadApiTest extends TestCase
 
     public function test_upload_rejects_non_image_file(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/system/upload/image', [
             'file' => UploadedFile::fake()->create('document.pdf', 100, 'application/pdf'),
@@ -109,7 +109,7 @@ class UploadApiTest extends TestCase
 
     public function test_upload_ignores_client_visibility(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         // 可见性由服务端决定：客户端传 visibility 不生效，统一落公开磁盘
         $response = $this->postJson('/api/system/upload/image', [
@@ -125,7 +125,7 @@ class UploadApiTest extends TestCase
 
     public function test_can_upload_multiple_images(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $response = $this->postJson('/api/system/upload/images', [
             'files' => [
@@ -148,7 +148,7 @@ class UploadApiTest extends TestCase
 
     public function test_multiple_upload_requires_files_array(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/system/upload/images', [])
             ->assertUnprocessable()
@@ -157,7 +157,7 @@ class UploadApiTest extends TestCase
 
     public function test_multiple_upload_rejects_non_image_file(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/system/upload/images', [
             'files' => [

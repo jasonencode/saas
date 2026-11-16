@@ -39,7 +39,7 @@ class ExceptionLoggingTest extends TestCase
 
         // 已支付订单不可取消：动作内抛 RuntimeException（file 位于 app/）
         $order = $this->makeOrder($this->user, OrderStatus::Paid);
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/mall/orders/'.$order->no.'/cancel')
             ->assertStatus(400)
@@ -59,7 +59,7 @@ class ExceptionLoggingTest extends TestCase
         Log::spy();
 
         $order = $this->makeOrder(User::factory()->create(), OrderStatus::Pending);
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/mall/orders/'.$order->no.'/cancel')
             ->assertForbidden();

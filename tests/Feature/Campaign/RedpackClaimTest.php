@@ -75,7 +75,7 @@ class RedpackClaimTest extends TestCase
             'status' => RedpackCodeStatus::Active,
         ]);
 
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->withHeader('X-Tenant-Id', (string) $tenant->getKey())
             ->postJson("/api/campaign/redpacks/{$code->code}/claim")
@@ -129,7 +129,7 @@ class RedpackClaimTest extends TestCase
             'status' => RedpackCodeStatus::Active,
         ]));
 
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         foreach ($codes->take(2) as $code) {
             $this->withHeader('X-Tenant-Id', (string) $tenant->getKey())
@@ -170,7 +170,7 @@ class RedpackClaimTest extends TestCase
             'status' => RedpackCodeStatus::Active,
         ]);
 
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->withHeader('X-Tenant-Id', (string) $tenant->getKey())
             ->postJson("/api/campaign/redpacks/{$code->code}/claim")
@@ -191,7 +191,7 @@ class RedpackClaimTest extends TestCase
             'status' => RedpackCodeStatus::Active,
         ]);
 
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->postJson("/api/campaign/redpacks/{$code->code}/claim")
             ->assertNotFound();
@@ -212,7 +212,7 @@ class RedpackClaimTest extends TestCase
             'status' => RedpackCodeStatus::Active,
         ]);
 
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         // 准入只看「租户头有效 + 活动属于该租户」，不依赖 user_tenant（CAMP-05）
         $this->withHeader('X-Tenant-Id', (string) $tenant->getKey())

@@ -78,14 +78,14 @@ Route::group([
             ->whereNumber('product')
             ->whereNumber('commentId');
         // 评价商品 (需登录)
-        $router->middleware('auth:sanctum')
+        $router->middleware('auth.user')
             ->post('products/{product}/comment', [ProductController::class, 'comment'])
             ->middleware('lock:product_comment,10,combined,product');
     });
 
     // ---- 购物车 (需登录，关店后禁止访问) ----
 
-    $router->middleware(['auth:sanctum', 'store.opened'])
+    $router->middleware(['auth.user', 'store.opened'])
         ->prefix('cart')
         ->group(function () use ($router) {
             // 购物车列表
@@ -111,7 +111,7 @@ Route::group([
 
     // ---- 商品收藏 (需登录) ----
 
-    $router->middleware('auth:sanctum')
+    $router->middleware('auth.user')
         ->group(function () use ($router) {
             // 用户收藏的商品列表
             $router->get('favorites', [ProductFavoriteController::class, 'index']);
@@ -139,7 +139,7 @@ Route::group([
 
     // ---- 订单 (需登录) ----
 
-    $router->middleware('auth:sanctum')
+    $router->middleware('auth.user')
         ->group(function () use ($router) {
             // 订单列表 (支持按状态筛选)
             $router->get('orders', [OrderController::class, 'index']);
@@ -167,7 +167,7 @@ Route::group([
 
     // ---- 退款/售后 (需登录) ----
 
-    $router->middleware('auth:sanctum')
+    $router->middleware('auth.user')
         ->group(function () use ($router) {
             // 申请退款
             $router->post('orders/{order}/refund', [RefundController::class, 'store'])

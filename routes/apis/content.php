@@ -34,7 +34,7 @@ Route::group([
     // 对内容发表评论 (需登录)
     $router->post('{content}/comments', [CommentController::class, 'store'])
         ->whereNumber('content')
-        ->middleware(['auth:sanctum', 'lock:content_comment,5,combined,content', 'throttle:content_comment']);
+        ->middleware(['auth.user', 'lock:content_comment,5,combined,content', 'throttle:content_comment']);
 
     // ---- 分类 ----
 
@@ -60,16 +60,16 @@ Route::group([
 
     // 提交反馈 (需登录)
     $router->post('suggests', [SuggestController::class, 'store'])
-        ->middleware(['auth:sanctum', 'lock:suggest_create,10']);
+        ->middleware(['auth.user', 'lock:suggest_create,10']);
     // 我的反馈列表 (需登录)
     $router->get('suggests', [SuggestController::class, 'index'])
-        ->middleware('auth:sanctum');
+        ->middleware('auth.user');
     // 反馈详情（对话列表）(需登录)
     $router->get('suggests/{suggest}', [SuggestController::class, 'messages'])
-        ->middleware('auth:sanctum')
+        ->middleware('auth.user')
         ->whereNumber('suggest');
     // 追加反馈消息 (需登录)
     $router->post('suggests/{suggest}/messages', [SuggestController::class, 'storeMessage'])
-        ->middleware(['auth:sanctum', 'lock:suggest_message,5,combined,suggest'])
+        ->middleware(['auth.user', 'lock:suggest_message,5,combined,suggest'])
         ->whereNumber('suggest');
 });

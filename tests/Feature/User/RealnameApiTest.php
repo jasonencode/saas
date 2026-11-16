@@ -38,7 +38,7 @@ class RealnameApiTest extends TestCase
 
     public function test_index_returns_empty_when_never_submitted(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/user/realname')
             ->assertOk()
@@ -51,7 +51,7 @@ class RealnameApiTest extends TestCase
         $this->makeRealname(status: RealnameStatus::Approved, type: RealnameType::Enterprise);
         $latest = $this->makeRealname(status: RealnameStatus::Pending, type: RealnameType::Personal);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/user/realname')
             ->assertOk()
@@ -62,7 +62,7 @@ class RealnameApiTest extends TestCase
 
     public function test_status_returns_null_fields_when_never_submitted(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/user/realname/status')
             ->assertOk();
@@ -72,7 +72,7 @@ class RealnameApiTest extends TestCase
     {
         $this->makeRealname(status: RealnameStatus::Pending);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/user/realname/status')
             ->assertOk()
@@ -84,7 +84,7 @@ class RealnameApiTest extends TestCase
     public function test_can_submit_personal_realname(): void
     {
         Storage::fake('local');
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $front = $this->makeUploadedFile('front.jpg');
         $back = $this->makeUploadedFile('back.jpg');
@@ -109,7 +109,7 @@ class RealnameApiTest extends TestCase
 
     public function test_submit_personal_requires_all_fields(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/user/realname', [
             'type' => RealnameType::Personal->value,
@@ -120,7 +120,7 @@ class RealnameApiTest extends TestCase
     public function test_submit_personal_validates_id_card_format(): void
     {
         Storage::fake('local');
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/user/realname', [
             'type' => RealnameType::Personal->value,
@@ -134,7 +134,7 @@ class RealnameApiTest extends TestCase
 
     public function test_submit_personal_rejects_unknown_upload_file(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/user/realname', [
             'type' => RealnameType::Personal->value,
@@ -149,7 +149,7 @@ class RealnameApiTest extends TestCase
     public function test_submit_personal_rejects_other_users_upload_file(): void
     {
         Storage::fake('local');
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $otherUser = User::factory()->create();
 
@@ -166,7 +166,7 @@ class RealnameApiTest extends TestCase
     public function test_submit_personal_rejects_public_disk_upload_file(): void
     {
         Storage::fake('local');
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/user/realname', [
             'type' => RealnameType::Personal->value,
@@ -181,7 +181,7 @@ class RealnameApiTest extends TestCase
     public function test_can_submit_enterprise_realname(): void
     {
         Storage::fake('local');
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $license = $this->makeUploadedFile('license.jpg');
 
@@ -204,7 +204,7 @@ class RealnameApiTest extends TestCase
     public function test_submit_rejects_duplicate_pending_submission(): void
     {
         Storage::fake('local');
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $payload = [
             'type' => RealnameType::Personal->value,
@@ -225,7 +225,7 @@ class RealnameApiTest extends TestCase
         Storage::fake('local');
         $this->makeRealname(status: RealnameStatus::Rejected);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/user/realname', [
             'type' => RealnameType::Personal->value,

@@ -18,7 +18,7 @@ class UserRelationApiTest extends TestCase
     public function test_index_returns_empty_structure_when_user_has_no_relation(): void
     {
         $user = User::factory()->create();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->getJson('/api/user/relations')
             ->assertOk()
@@ -29,7 +29,7 @@ class UserRelationApiTest extends TestCase
     public function test_index_returns_parent_and_descendants(): void
     {
         [$root, $parent, $child] = $this->makeChain();
-        Sanctum::actingAs($parent);
+        Sanctum::actingAs($parent, ['API']);
 
         $this->getJson('/api/user/relations')
             ->assertOk()
@@ -44,7 +44,7 @@ class UserRelationApiTest extends TestCase
     public function test_index_for_leaf_user_returns_parent_without_descendants(): void
     {
         [, , $child] = $this->makeChain();
-        Sanctum::actingAs($child);
+        Sanctum::actingAs($child, ['API']);
 
         $response = $this->getJson('/api/user/relations')
             ->assertOk();
@@ -59,7 +59,7 @@ class UserRelationApiTest extends TestCase
     {
         $parent = User::factory()->create();
         $user = User::factory()->create();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->postJson('/api/user/relations/bind/'.$parent->id)
             ->assertOk()
@@ -74,7 +74,7 @@ class UserRelationApiTest extends TestCase
     public function test_bind_rejects_nonexistent_parent(): void
     {
         $user = User::factory()->create();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->postJson('/api/user/relations/bind/99999')
             ->assertStatus(400);
@@ -87,7 +87,7 @@ class UserRelationApiTest extends TestCase
     public function test_bind_rejects_duplicate_binding(): void
     {
         [, $parent, $child] = $this->makeChain();
-        Sanctum::actingAs($child);
+        Sanctum::actingAs($child, ['API']);
 
         $this->postJson('/api/user/relations/bind/'.$parent->id)
             ->assertStatus(400);
@@ -98,7 +98,7 @@ class UserRelationApiTest extends TestCase
     public function test_overview_returns_team_stats(): void
     {
         [$root, $parent, $child] = $this->makeChain();
-        Sanctum::actingAs($parent);
+        Sanctum::actingAs($parent, ['API']);
 
         $this->getJson('/api/user/relations/overview')
             ->assertOk()
@@ -109,7 +109,7 @@ class UserRelationApiTest extends TestCase
     public function test_overview_without_relation_returns_zero_team(): void
     {
         $user = User::factory()->create();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->getJson('/api/user/relations/overview')
             ->assertOk()

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
  * 财务模块 API
- * 中间件: auth:sanctum (全模块需登录)
+ * 中间件: auth.user (全模块需登录)
  * 说明: 支付、退款、结算凭据等财务相关接口
  */
 Route::group([
@@ -30,7 +30,7 @@ Route::group([
 
 Route::group([
     'domain' => config('custom.domains.api_domain'),
-    'middleware' => ['auth:sanctum'],
+    'middleware' => ['auth.user'],
 ], static function (Router $router) {
     // ---- 支付 ----
 

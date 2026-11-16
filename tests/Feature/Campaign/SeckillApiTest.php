@@ -47,7 +47,7 @@ class SeckillApiTest extends TestCase
     {
         [, $user, $session] = $this->fixture();
 
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->getJson("/api/campaign/seckill/sessions/{$session->getKey()}")
             ->assertOk()
@@ -61,7 +61,7 @@ class SeckillApiTest extends TestCase
     {
         [, $user, $session] = $this->fixture();
 
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->postJson("/api/campaign/seckill/sessions/{$session->getKey()}/orders", [
             'qty' => 1,
@@ -86,7 +86,7 @@ class SeckillApiTest extends TestCase
     {
         [, $user, $session] = $this->fixture(stock: 1);
 
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->postJson("/api/campaign/seckill/sessions/{$session->getKey()}/orders", [
             'qty' => 2,

@@ -50,7 +50,7 @@ class OrderLifecycleApiTest extends TestCase
 
     public function test_can_preview_buy_now_order(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/mall/orders/preview', [
             'orderable_type' => 'sku',
@@ -75,7 +75,7 @@ class OrderLifecycleApiTest extends TestCase
 
     public function test_preview_returns_error_for_missing_product(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         // orderable_id 存在性校验在 FormRequest 层拦截
         $this->postJson('/api/mall/orders/preview', [
@@ -91,7 +91,7 @@ class OrderLifecycleApiTest extends TestCase
 
     public function test_can_create_order(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $response = $this->postJson('/api/mall/orders', [
             'orderable_type' => 'sku',
@@ -127,7 +127,7 @@ class OrderLifecycleApiTest extends TestCase
 
     public function test_create_order_requires_fulfillment_type(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/mall/orders', [
             'orderable_type' => 'sku',
@@ -139,7 +139,7 @@ class OrderLifecycleApiTest extends TestCase
 
     public function test_create_order_rejects_when_stock_insufficient(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/mall/orders', [
             'orderable_type' => 'sku',
@@ -158,7 +158,7 @@ class OrderLifecycleApiTest extends TestCase
         $mine = $this->makeOrder();
         $other = $this->makeOrder(User::factory()->create());
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $response = $this->getJson('/api/mall/orders')
             ->assertOk()
@@ -177,7 +177,7 @@ class OrderLifecycleApiTest extends TestCase
         $this->makeOrder();
         $this->makeOrder(status: OrderStatus::Canceled);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         // pending scope 只返回待支付订单
         $this->getJson('/api/mall/orders?scope=pending')
@@ -189,7 +189,7 @@ class OrderLifecycleApiTest extends TestCase
     {
         $order = $this->makeOrder();
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/mall/orders?keyword='.$order->no)
             ->assertOk()
@@ -212,7 +212,7 @@ class OrderLifecycleApiTest extends TestCase
         $this->makeOrder();
         $this->makeOrder(status: OrderStatus::Canceled);
 
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $response = $this->getJson('/api/mall/orders/status-count')
             ->assertOk();
@@ -232,7 +232,7 @@ class OrderLifecycleApiTest extends TestCase
     public function test_can_show_own_order(): void
     {
         $order = $this->makeOrder();
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         // 订单路由键为 no（订单号）；status 为 {value, label, color} 结构
         $this->getJson('/api/mall/orders/'.$order->no)
@@ -244,7 +244,7 @@ class OrderLifecycleApiTest extends TestCase
     public function test_virtual_order_detail_returns_null_address(): void
     {
         $order = $this->makeOrder();
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/mall/orders/'.$order->no)
             ->assertOk()
@@ -254,7 +254,7 @@ class OrderLifecycleApiTest extends TestCase
     public function test_show_returns_404_for_another_users_order(): void
     {
         $order = $this->makeOrder(User::factory()->create());
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/mall/orders/'.$order->no)
             ->assertNotFound();
@@ -262,7 +262,7 @@ class OrderLifecycleApiTest extends TestCase
 
     public function test_show_returns_404_for_missing_order(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->getJson('/api/mall/orders/99999')
             ->assertNotFound();
@@ -273,7 +273,7 @@ class OrderLifecycleApiTest extends TestCase
     public function test_can_cancel_pending_order(): void
     {
         $order = $this->makeOrder();
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/mall/orders/'.$order->no.'/cancel')
             ->assertNoContent();
@@ -287,7 +287,7 @@ class OrderLifecycleApiTest extends TestCase
     public function test_cancel_forbidden_for_another_users_order(): void
     {
         $order = $this->makeOrder(User::factory()->create());
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/mall/orders/'.$order->no.'/cancel')
             ->assertForbidden();
@@ -300,7 +300,7 @@ class OrderLifecycleApiTest extends TestCase
     public function test_order_logs_endpoint_returns_event_logs(): void
     {
         $order = $this->makeOrder();
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/mall/orders/'.$order->no.'/cancel')
             ->assertNoContent();
@@ -316,7 +316,7 @@ class OrderLifecycleApiTest extends TestCase
     public function test_can_delete_own_canceled_order(): void
     {
         $order = $this->makeOrder(status: OrderStatus::Canceled);
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->deleteJson('/api/mall/orders/'.$order->no)
             ->assertNoContent();
@@ -329,7 +329,7 @@ class OrderLifecycleApiTest extends TestCase
     public function test_delete_forbidden_for_another_users_order(): void
     {
         $order = $this->makeOrder(User::factory()->create());
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->deleteJson('/api/mall/orders/'.$order->no)
             ->assertForbidden();

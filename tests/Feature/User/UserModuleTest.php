@@ -33,7 +33,7 @@ class UserModuleTest extends TestCase
     public function test_authenticated_user_can_view_and_update_profile(): void
     {
         $user = $this->makeUser('profile-user', 'old-secret');
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->getJson('/api/user/profile')
             ->assertOk()
@@ -60,7 +60,7 @@ class UserModuleTest extends TestCase
     public function test_account_summary_and_logs_are_available(): void
     {
         $user = $this->makeUser('account-user');
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $user->account()->update([
             'balance' => 125.50,
@@ -95,7 +95,7 @@ class UserModuleTest extends TestCase
     {
         [$provinceId, $cityId, $districtId] = $this->makeRegions();
         $user = $this->makeUser('address-user');
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $payload = [
             'name' => 'Receiver One',
@@ -177,7 +177,7 @@ class UserModuleTest extends TestCase
             'address' => 'Owner street',
             'is_default' => true,
         ]);
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $this->getJson('/api/user/addresses/'.$address->id)
             ->assertForbidden();
@@ -186,7 +186,7 @@ class UserModuleTest extends TestCase
     public function test_user_can_read_and_delete_notifications(): void
     {
         $user = $this->makeUser('notification-user');
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $unread = $this->makeNotification($user, read: false);
         $this->makeNotification($user, read: true);
@@ -215,7 +215,7 @@ class UserModuleTest extends TestCase
     public function test_user_can_change_password_with_current_password(): void
     {
         $user = $this->makeUser('safe-user', 'old-secret');
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $user->createToken('web');
         $user->createToken('app');
@@ -243,7 +243,7 @@ class UserModuleTest extends TestCase
     public function test_invoice_title_creation_uses_database_columns_consistently(): void
     {
         $user = $this->makeUser('invoice-title-user');
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['API']);
 
         $response = $this->postJson('/api/user/invoice-titles', [
             'type' => InvoiceTitleType::Enterprise->value,

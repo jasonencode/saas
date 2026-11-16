@@ -168,7 +168,7 @@ class SkuStockDeductionTest extends TestCase
 
     public function test_create_order_deducts_stock(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/mall/orders', $this->payload(['qty' => 3]))
             ->assertCreated();
@@ -179,7 +179,7 @@ class SkuStockDeductionTest extends TestCase
 
     public function test_create_order_accepts_numeric_string_qty(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         // 兼容旧客户端字符串传参：integer 规则接受纯数字字符串
         $this->postJson('/api/mall/orders', $this->payload(['qty' => '3']))
@@ -190,7 +190,7 @@ class SkuStockDeductionTest extends TestCase
 
     public function test_create_order_rejects_decimal_qty(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/mall/orders', $this->payload(['qty' => 1.5]))
             ->assertUnprocessable()
@@ -202,7 +202,7 @@ class SkuStockDeductionTest extends TestCase
 
     public function test_create_order_rejects_qty_above_max(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/mall/orders', $this->payload(['qty' => 1000]))
             ->assertUnprocessable()
@@ -213,7 +213,7 @@ class SkuStockDeductionTest extends TestCase
 
     public function test_create_order_rejects_qty_below_min(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/mall/orders', $this->payload(['qty' => 0]))
             ->assertUnprocessable()
@@ -224,7 +224,7 @@ class SkuStockDeductionTest extends TestCase
 
     public function test_preview_rejects_qty_above_max(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/mall/orders/preview', $this->payload(['qty' => 1000]))
             ->assertUnprocessable()
@@ -233,7 +233,7 @@ class SkuStockDeductionTest extends TestCase
 
     public function test_preview_accepts_numeric_string_qty(): void
     {
-        Sanctum::actingAs($this->user);
+        Sanctum::actingAs($this->user, ['API']);
 
         $this->postJson('/api/mall/orders/preview', $this->payload(['qty' => '2']))
             ->assertOk();

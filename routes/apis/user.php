@@ -17,13 +17,13 @@ use Illuminate\Support\Facades\Route;
 /*
  * 用户模块 API
  * 前缀: /user
- * 中间件: auth:sanctum (全模块需登录)
+ * 中间件: auth.user (全模块需登录)
  * 说明: 个人中心相关接口，包括资料、账户、安全、地址、通知、发票、身份等
  */
 Route::group([
     'domain' => config('custom.domains.api_domain'),
     'prefix' => 'user',
-    'middleware' => ['auth:sanctum'],
+    'middleware' => ['auth.user'],
 ], static function (Router $router) {
     // ---- 个人资料 ----
 
