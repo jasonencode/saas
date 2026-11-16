@@ -7,6 +7,7 @@ use App\Support\AES\AES;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
@@ -32,7 +33,7 @@ class UpgradeRealnameEncryption extends Command
                     ->whereNotNull('id_card_number')
                     ->orderBy('id')
                     ->lockForUpdate()
-                    ->chunkById(100, function ($records) use (&$count): void {
+                    ->chunkById(100, function (Collection $records) use (&$count): void {
                         foreach ($records as $record) {
                             $payload = $record->id_card_number;
 

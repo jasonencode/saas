@@ -136,7 +136,7 @@ class RateLimitTest extends TestCase
 
     public function test_upload_is_limited_per_user(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->create(), ['API']);
 
         $this->assertNotSame(429, $this->postJson('/api/system/upload/image')->getStatusCode());
         $this->assertNotSame(429, $this->postJson('/api/system/upload/image')->getStatusCode());
