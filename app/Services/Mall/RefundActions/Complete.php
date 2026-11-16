@@ -10,6 +10,7 @@ use App\Enums\Mall\RefundStatus;
 use App\Events\Mall\RefundCompleted;
 use App\Models\Mall\Order;
 use App\Models\Mall\Refund;
+use App\Models\Mall\Sku;
 use App\Services\Campaign\CouponService;
 use App\Services\Mall\Seckill\SeckillReservationService;
 use App\Services\System\EventLogService;

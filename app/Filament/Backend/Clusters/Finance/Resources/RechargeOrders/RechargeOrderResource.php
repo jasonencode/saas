@@ -3,6 +3,8 @@
 namespace App\Filament\Backend\Clusters\Finance\Resources\RechargeOrders;
 
 use App\Filament\Backend\Clusters\Finance\FinanceCluster;
+use App\Filament\Infolists\Finance\RechargeOrderInfolist;
+use App\Filament\Tables\Finance\RechargeOrdersTable;
 use App\Models\Finance\RechargeOrder;
 use BackedEnum;
 use Filament\Resources\Resource;

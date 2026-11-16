@@ -6,6 +6,7 @@ use App\Contracts\Attributes\PolicyName;
 use App\Contracts\Authenticatable;
 use App\Contracts\Policy;
 use App\Enums\System\PolicyType;
+use App\Models\Mall\ProductLog;
 
 class ProductLogPolicy extends Policy
 {

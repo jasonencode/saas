@@ -58,8 +58,9 @@ class RefundFlowTest extends TestCase
     {
         [$order, $item, $sku] = $this->makeOrder(OrderStatus::Completed, FulfillmentType::Virtual, 2);
 
-        // 模拟虚拟订单下单时已扣减库存
+        // 模拟虚拟订单下单时已扣减库存，并已有销量
         $sku->deductStock(2);
+        $sku->update(['sale' => 2]);
 
         $this->assertSame(
             [RefundType::OnlyRefund],
@@ -90,6 +91,7 @@ class RefundFlowTest extends TestCase
         $this->assertSame(RefundStatus::Completed, $refund->fresh()->status);
         $this->assertSame(OrderStatus::Refunded, $order->fresh()->status);
         $this->assertSame(10, $sku->fresh()->stock, '退款完成后应回补库存');
+        $this->assertSame(0, (int) $sku->fresh()->sale, '退款完成后应回退销量');
     }
 
     public function test_user_return_refund_accepts_freight_within_remaining(): void

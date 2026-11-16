@@ -30,7 +30,7 @@ class TenantSeeder extends BaseCommand
             $name = fake('zh_CN')->company();
             Tenant::factory()->create([
                 'name' => $name,
-                'slug' => Str::slug(Pinyin::abbr($name)->join('').random(4)),
+                'slug' => Str::slug(Pinyin::abbr($name)->join('').Str::random(4)),
             ]);
             $progressBar->advance();
         }
