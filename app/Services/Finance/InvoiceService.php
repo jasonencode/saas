@@ -45,35 +45,37 @@ class InvoiceService implements ServiceInterface
      */
     public function createApplication(int $userId, int $tenantId, array $data): InvoiceApplication
     {
-        $orderIds = $data['order_ids'] ?? [];
+        return DB::transaction(function () use ($userId, $tenantId, $data): InvoiceApplication {
+            $orderIds = $data['order_ids'] ?? [];
 
-        if (!empty($orderIds)) {
-            $orders = $this->validateOrders($orderIds, $tenantId, $userId);
-            $data['amount'] = $this->calculateAmountFromOrders($orders);
-        }
+            if (!empty($orderIds)) {
+                $orders = $this->validateOrders($orderIds, $tenantId, $userId);
+                $data['amount'] = $this->calculateAmountFromOrders($orders);
+            }
 
-        $invoiceTitle = InvoiceTitle::where('user_id', $userId)
-            ->whereKey($data['invoice_title_id'])
-            ->firstOrFail();
+            $invoiceTitle = InvoiceTitle::where('user_id', $userId)
+                ->whereKey($data['invoice_title_id'])
+                ->firstOrFail();
 
-        $application = InvoiceApplication::create([
-            'user_id' => $userId,
-            'tenant_id' => $tenantId,
-            'invoice_title_id' => $invoiceTitle->id,
-            'title_snapshot' => $this->buildTitleSnapshot($invoiceTitle),
-            'amount' => $data['amount'],
-            'reason' => $data['reason'],
-            'remark' => $data['remark'] ?? null,
-            'status' => InvoiceApplicationStatus::Pending,
-        ]);
+            $application = InvoiceApplication::create([
+                'user_id' => $userId,
+                'tenant_id' => $tenantId,
+                'invoice_title_id' => $invoiceTitle->id,
+                'title_snapshot' => $this->buildTitleSnapshot($invoiceTitle),
+                'amount' => $data['amount'],
+                'reason' => $data['reason'],
+                'remark' => $data['remark'] ?? null,
+                'status' => InvoiceApplicationStatus::Pending,
+            ]);
 
-        if (!empty($orderIds)) {
-            $application->orders()->sync($orderIds);
-        }
+            if (!empty($orderIds)) {
+                $application->orders()->sync($orderIds);
+            }
 
-        event(new InvoiceApplicationSubmitted($application));
+            event(new InvoiceApplicationSubmitted($application));
 
-        return $application;
+            return $application;
+        });
     }
 
     /**

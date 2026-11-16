@@ -17,7 +17,9 @@ use App\Models\Mall\Refund;
 use App\Models\System\Tenant;
 use App\Models\User\User;
 use App\Services\Finance\InvoiceService;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use RuntimeException;
 use Tests\TestCase;
@@ -142,6 +144,23 @@ class InvoiceServiceTest extends TestCase
 
         $this->assertSame($this->tenant->id, (int) $invoice->tenant_id);
         $this->assertSame($this->tenant->id, (int) $invoice->fresh()->tenant_id);
+    }
+
+    public function test_relation_insert_failure_rolls_back_application(): void
+    {
+        $order = $this->makeOrder();
+        DB::unprepared("CREATE TRIGGER fail_invoice_relation BEFORE INSERT ON invoice_application_order BEGIN SELECT RAISE(ABORT, 'injected relation failure'); END");
+
+        try {
+            $this->applyFor($order);
+            $this->fail('Expected relation failure');
+        } catch (QueryException $exception) {
+            $this->assertStringContainsString('injected relation failure', $exception->getMessage());
+        }
+
+        $this->assertSame(0, InvoiceApplication::count());
+        $this->assertSame(0, DB::table('invoice_application_order')->count());
+        Notification::assertNothingSent();
     }
 
     public function test_issue_rejects_a_stale_pending_application(): void
