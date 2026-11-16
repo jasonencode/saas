@@ -69,11 +69,18 @@ class UserRelationService implements ServiceInterface
      */
     public function createRelation(User $user, ?int $parentId = null): bool
     {
-        if (UserRelation::where('user_id', $user->getKey())->exists()) {
-            throw new InvalidArgumentException('用户关系已存在');
-        }
+        return DB::transaction(function () use ($user, $parentId): bool {
+            User::whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $relation = UserRelation::where('user_id', $user->getKey())->lockForUpdate()->first();
 
-        return DB::transaction(static function () use ($user, $parentId) {
+            if ($relation !== null) {
+                if ($relation->parent_id !== null || $parentId === null) {
+                    throw new InvalidArgumentException('用户关系已存在');
+                }
+
+                return $this->updateParent($user, $parentId);
+            }
+
             if ($parentId === $user->getKey()) {
                 throw new InvalidArgumentException('不能将自己设为推荐人');
             }

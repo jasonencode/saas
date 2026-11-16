@@ -60,10 +60,11 @@ class UserRelationServiceTest extends TestCase
     public function test_create_relation_throws_when_relation_already_exists(): void
     {
         $user = User::factory()->create();
+        $parent = User::factory()->create();
 
         UserRelation::create([
             'user_id' => $user->id,
-            'parent_id' => null,
+            'parent_id' => $parent->id,
             'layer' => 0,
             'path' => "/{$user->id}/",
         ]);
@@ -82,6 +83,32 @@ class UserRelationServiceTest extends TestCase
         $this->expectExceptionMessage('不能将自己设为推荐人');
 
         $this->service->createRelation($user, $user->id);
+    }
+
+    public function test_unbound_referrer_can_bind_once_and_moves_its_descendants(): void
+    {
+        $root = User::factory()->create();
+        $referrer = User::factory()->create();
+        $child = User::factory()->create();
+        $this->service->createRelation($child, $referrer->id);
+        $this->assertTrue($this->service->createRelation($referrer, $root->id));
+        $this->assertDatabaseHas('user_relations', ['user_id' => $child->id, 'path' => "/{$root->id}/{$referrer->id}/{$child->id}/", 'layer' => 2]);
+        $this->assertSame(2, UserRelation::findOrFail($root->id)->team_count);
+        $this->assertSame(1, UserRelation::findOrFail($root->id)->direct_count);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('用户关系已存在');
+        $this->service->createRelation($referrer, $child->id);
+    }
+
+    public function test_unbound_referrer_cannot_bind_to_descendant(): void
+    {
+        $referrer = User::factory()->create();
+        $child = User::factory()->create();
+        $this->service->createRelation($child, $referrer->id);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('不能将自己或下级设为推荐人');
+        $this->service->createRelation($referrer, $child->id);
     }
 
     public function test_create_relation_throws_when_parent_does_not_exist(): void
