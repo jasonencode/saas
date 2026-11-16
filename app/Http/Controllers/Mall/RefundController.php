@@ -57,6 +57,8 @@ class RefundController extends Controller
                             price: $item['price'] ?? null,
                         ))
                         ->all(),
+                    // 退货退款可由用户申报退货运费，服务层按「订单剩余可退运费」封顶
+                    freightAmount: (string) ($request->safe()->offsetGet('freight_amount') ?? '0.00'),
                 ),
             );
 

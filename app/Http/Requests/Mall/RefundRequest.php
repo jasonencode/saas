@@ -30,6 +30,12 @@ class RefundRequest extends BaseFormRequest
                 'string',
                 'max:200',
             ],
+            'freight_amount' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                'max:999999.99',
+            ],
             'items' => [
                 'required',
                 'array',
@@ -61,6 +67,9 @@ class RefundRequest extends BaseFormRequest
             'reason.required' => '退款原因必须选择',
             'reason.Illuminate\Validation\Rules\Enum' => '退款原因不合法',
             'reason_detail.max' => '退款原因详情最长200字符',
+            'freight_amount.numeric' => '退货运费格式不正确',
+            'freight_amount.min' => '退货运费不能小于0',
+            'freight_amount.max' => '退货运费超出允许范围',
             'items.required' => '必须选择退款商品',
             'items.min' => '至少选择一个退款商品',
             'items.*.order_item_id.required' => '退款商品参数必须填写',

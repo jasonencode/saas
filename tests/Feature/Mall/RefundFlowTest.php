@@ -92,6 +92,42 @@ class RefundFlowTest extends TestCase
         $this->assertSame(10, $sku->fresh()->stock, '退款完成后应回补库存');
     }
 
+    public function test_user_return_refund_accepts_freight_within_remaining(): void
+    {
+        [$order, $item] = $this->makeOrder(OrderStatus::Delivered, FulfillmentType::Mail, freight: '12.00');
+        $this->ensurePaidPayment($order);
+
+        $response = $this->actingAs($this->user)->postJson("/api/mall/orders/{$order->no}/refund", [
+            'type' => RefundType::ReturnRefund->value,
+            'reason' => RefundReason::NotWant->value,
+            'freight_amount' => '8.00',
+            'items' => [
+                ['order_item_id' => $item->getKey(), 'qty' => 1],
+            ],
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('freight_amount', '8.00');
+    }
+
+    public function test_user_return_refund_freight_is_capped_by_remaining_freight(): void
+    {
+        [$order, $item] = $this->makeOrder(OrderStatus::Delivered, FulfillmentType::Mail, freight: '12.00');
+        $this->ensurePaidPayment($order);
+
+        $response = $this->actingAs($this->user)->postJson("/api/mall/orders/{$order->no}/refund", [
+            'type' => RefundType::ReturnRefund->value,
+            'reason' => RefundReason::NotWant->value,
+            'freight_amount' => '99.00',
+            'items' => [
+                ['order_item_id' => $item->getKey(), 'qty' => 1],
+            ],
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('freight_amount', '12.00');
+    }
+
     public function test_process_refund_is_idempotent_when_payment_refund_exists(): void
     {
         [$order, $item] = $this->makeOrder(OrderStatus::Completed, FulfillmentType::Virtual);
@@ -256,6 +292,7 @@ class RefundFlowTest extends TestCase
         FulfillmentType $fulfillmentType,
         int $qty = 1,
         int $stock = 10,
+        string $freight = '0.00',
     ): array {
         $product = Product::factory()->for($this->tenant, 'tenant')->create([
             'deduct_stock_type' => DeductStockType::Ordered,
@@ -274,7 +311,7 @@ class RefundFlowTest extends TestCase
             'status' => $status,
             'fulfillment_type' => $fulfillmentType,
             'amount' => bcmul('88.00', (string) $qty, 2),
-            'freight' => 0,
+            'freight' => $freight,
             'coupon_discount' => 0,
             'paid_at' => $status === OrderStatus::Pending ? null : now(),
         ]);
