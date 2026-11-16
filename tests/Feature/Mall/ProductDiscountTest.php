@@ -7,6 +7,7 @@ use App\Models\Mall\Cart;
 use App\Models\Mall\Order;
 use App\Models\Mall\Product;
 use App\Models\Mall\Sku;
+use App\Models\Mall\StoreConfigure;
 use App\Models\System\Tenant;
 use App\Models\User\Identity;
 use App\Models\User\User;
@@ -34,6 +35,8 @@ class ProductDiscountTest extends TestCase
         parent::setUp();
 
         $this->tenant = Tenant::factory()->create();
+        StoreConfigure::create(['tenant_id' => $this->tenant->id, 'store_name' => '折扣测试商城', 'enabled' => true]);
+        $this->withHeader('X-Tenant-Id', (string) $this->tenant->id);
         $this->user = User::factory()->create();
         $this->product = Product::factory()->for($this->tenant, 'tenant')->create([
             'fulfillment_type' => [FulfillmentType::Virtual->value],

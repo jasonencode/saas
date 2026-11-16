@@ -217,6 +217,10 @@ class CartService implements ServiceInterface
                 throw new RuntimeException('购买数量超过限制');
             }
 
+            if ($sku->stock < $newQty) {
+                throw new RuntimeException('商品库存不足');
+            }
+
             $item->update(['qty' => $newQty]);
         } else {
             $item = $cart->items()->create([

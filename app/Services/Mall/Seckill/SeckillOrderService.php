@@ -11,6 +11,7 @@ use App\Models\User\Address;
 use App\Models\User\User;
 use App\Services\Mall\DTOs\OrderItemDto;
 use App\Services\Mall\OrderService;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
@@ -61,27 +62,29 @@ class SeckillOrderService implements ServiceInterface
         }
 
         try {
-            $order = service(OrderService::class)->createOrder(
-                tenant: $session->tenant,
-                user: $user,
-                items: [
-                    OrderItemDto::make(
-                        $session->sku,
-                        $qty,
-                        $remark,
-                        number_format((float) $session->seckill_price, 2, '.', ''),
-                    ),
-                ],
-                fulfillmentType: $fulfillmentType,
-                address: $address,
-                remark: $remark,
-                pickupPointId: $pickupPointId,
-                seckillSessionId: $session->getKey(),
-            );
+            return DB::transaction(function () use ($user, $session, $qty, $fulfillmentType, $address, $pickupPointId, $remark, $reservation): Order {
+                $order = service(OrderService::class)->createOrder(
+                    tenant: $session->tenant,
+                    user: $user,
+                    items: [
+                        OrderItemDto::make(
+                            $session->sku,
+                            $qty,
+                            $remark,
+                            number_format((float) $session->seckill_price, 2, '.', ''),
+                        ),
+                    ],
+                    fulfillmentType: $fulfillmentType,
+                    address: $address,
+                    remark: $remark,
+                    pickupPointId: $pickupPointId,
+                    seckillSessionId: $session->getKey(),
+                );
 
-            service(SeckillReservationService::class)->markOrdered($reservation->record, $order);
+                service(SeckillReservationService::class)->markOrdered($reservation->record, $order);
 
-            return $order->refresh();
+                return $order->refresh();
+            });
         } catch (Throwable $exception) {
             $counter->release($reservation->record, SeckillRecordStatus::Cancelled);
 

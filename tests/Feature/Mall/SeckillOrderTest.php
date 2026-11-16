@@ -5,10 +5,12 @@ namespace Tests\Feature\Mall;
 use App\Enums\Campaign\SeckillActivityStatus;
 use App\Enums\Campaign\SeckillRecordStatus;
 use App\Enums\Campaign\SeckillSessionStatus;
+use App\Enums\Mall\DeductStockType;
 use App\Enums\Mall\FulfillmentType;
 use App\Models\Campaign\SeckillActivity;
 use App\Models\Campaign\SeckillRecord;
 use App\Models\Campaign\SeckillSession;
+use App\Models\Mall\Order;
 use App\Models\Mall\Product;
 use App\Models\Mall\Sku;
 use App\Models\System\Tenant;
@@ -17,7 +19,9 @@ use App\Services\Mall\OrderService;
 use App\Services\Mall\Seckill\RedisSeckillStockCounter;
 use App\Services\Mall\Seckill\SeckillOrderService;
 use App\Services\Mall\Seckill\SeckillReservationService;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 use RuntimeException;
 use Tests\TestCase;
@@ -65,6 +69,28 @@ class SeckillOrderTest extends TestCase
         $this->expectExceptionMessage('商品已售罄');
 
         service(SeckillOrderService::class)->create($user, $session, 2, FulfillmentType::Virtual);
+    }
+
+    public function test_binding_failure_rolls_back_order_and_stock_and_releases_quota(): void
+    {
+        [, $user, $sku, $session] = $this->fixture(stock: 5, limit: 2);
+        $sku->product->update(['deduct_stock_type' => DeductStockType::Ordered]);
+        DB::unprepared("CREATE TRIGGER fail_seckill_binding BEFORE UPDATE ON seckill_records WHEN NEW.order_id IS NOT NULL BEGIN SELECT RAISE(ABORT, 'injected binding failure'); END");
+
+        try {
+            service(SeckillOrderService::class)->create($user, $session, 2, FulfillmentType::Virtual);
+            $this->fail('Expected binding failure');
+        } catch (QueryException $exception) {
+            $this->assertStringContainsString('injected binding failure', $exception->getMessage());
+        }
+
+        $this->assertSame(0, Order::count());
+        $this->assertSame(100, $sku->fresh()->stock);
+        $this->assertSame(0, $session->fresh()->sold);
+        $this->assertSame(5, service(RedisSeckillStockCounter::class)->remaining($session));
+        $record = SeckillRecord::firstOrFail();
+        $this->assertSame(SeckillRecordStatus::Cancelled, $record->status);
+        $this->assertNull($record->order_id);
     }
 
     public function test_per_user_limit_is_enforced(): void
